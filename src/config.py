@@ -1,0 +1,13 @@
+"""Paths and settings for the Sinhala AI-generated-text detection project."""
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+RAW_DIR = ROOT / "data" / "raw" / "said_hat"
+PROCESSED_DIR = ROOT / "data" / "processed"
+MODELS_DIR = ROOT / "models"
+REPORTS_DIR = ROOT / "reports"
+FIGURES_DIR = REPORTS_DIR / "figures"
+
+HF_DATASET = "said-sinhala-ai-dataset/said-hat"
+TEXT, LABEL = "text", "label"          # label: 0 = human-written, 1 = AI-generated
+RANDOM_STATE = 42

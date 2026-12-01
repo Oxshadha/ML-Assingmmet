@@ -29,7 +29,8 @@ def classification_metrics(y, p, threshold: float | None = None) -> dict:
 
 
 def repeated_cv(make_model: Callable, X: pd.DataFrame, y: np.ndarray, n_splits: int = 5, n_repeats: int = 3,
-                train_filter: Callable | None = None, seed: int = 0) -> pd.DataFrame:
+                train_filter: Callable | None = None, seed: int = 0, subgroup: np.ndarray | None = None) -> pd.DataFrame:
+    """subgroup: optional boolean mask (e.g. non-solar homes); its ROC/PR-AUC are also reported per fold."""
     rows = []
     for r in range(n_repeats):
         cv = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=seed + r)
@@ -40,7 +41,12 @@ def repeated_cv(make_model: Callable, X: pd.DataFrame, y: np.ndarray, n_splits: 
                 Xtr, ytr = Xtr[keep], ytr[keep]
             m = make_model().fit(Xtr, ytr)
             p = m.predict_proba(X.iloc[va])[:, 1]
-            rows.append({"repeat": r, "fold": k, "n_train": len(ytr), "n_test": len(va), **classification_metrics(y[va], p)})
+            row = {"repeat": r, "fold": k, "n_train": len(ytr), "n_test": len(va), **classification_metrics(y[va], p)}
+            if subgroup is not None:
+                sg = subgroup[va]
+                row["ROC_AUC_sub"] = roc_auc_score(y[va][sg], p[sg])
+                row["PR_AUC_sub"] = average_precision_score(y[va][sg], p[sg])
+            rows.append(row)
     return pd.DataFrame(rows)
 
 
@@ -57,7 +63,8 @@ def compare(results: dict[str, pd.DataFrame], reference: str, metric: str = "ROC
     ref = results[reference]; rows = []
     for name, res in results.items():
         t, p = (np.nan, np.nan) if name == reference else corrected_ttest(res[metric], ref[metric], res.n_train.mean(), res.n_test.mean())
-        rows.append({"option": name, f"{metric}": res[metric].mean(), f"{metric}_sd": res[metric].std(),
+        extra = {"ROC_AUC_nonsolar": res.ROC_AUC_sub.mean()} if "ROC_AUC_sub" in res else {}
+        rows.append({"option": name, f"{metric}": res[metric].mean(), f"{metric}_sd": res[metric].std(), **extra,
                      "PR_AUC": res.PR_AUC.mean(), "F1": res.F1.mean(), "MCC": res.MCC.mean(), "Brier": res.Brier.mean(),
                      "diff_vs_ref": res[metric].mean() - ref[metric].mean(), "t": t, "p_corrected": p})
     return pd.DataFrame(rows).set_index("option")

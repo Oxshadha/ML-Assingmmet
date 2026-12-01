@@ -93,18 +93,25 @@ def make_xgb(**p):
 
 
 def make_ebm(**p):
-    params = dict(learning_rate=0.015, max_bins=256, interactions=10, max_leaves=3,
-                  min_samples_leaf=4, outer_bags=8)
+    """EBM with median imputation first: EBM's charts cannot display missing values, so
+    imputing keeps every learned effect visible. `max_rounds` is capped because notebook
+    05 showed more rounds overfit (holdout MAE 56.6 at 300 rounds vs 60.3 at 3,000)."""
+    params = dict(learning_rate=0.05, max_rounds=300, max_bins=256, interactions=10, max_leaves=3,
+                  min_samples_leaf=4, outer_bags=4)
     params.update(p)
-    types = ["nominal" if f in CATEGORICAL_FEATURES else "continuous" for f in FEATURES]
-    return with_target_transform(ExplainableBoostingRegressor(
-        feature_names=FEATURES, feature_types=types, n_jobs=-1, random_state=RANDOM_STATE, **params))
+    order = NUMERIC_FEATURES + CATEGORICAL_FEATURES
+    types = ["continuous"] * len(NUMERIC_FEATURES) + ["nominal"] * len(CATEGORICAL_FEATURES)
+    impute = ColumnTransformer([("num", SimpleImputer(strategy="median"), NUMERIC_FEATURES),
+                                ("cat", "passthrough", CATEGORICAL_FEATURES)],
+                               verbose_feature_names_out=False).set_output(transform="pandas")
+    return with_target_transform(Pipeline([("impute", impute), ("model", ExplainableBoostingRegressor(
+        feature_names=order, feature_types=types, n_jobs=-1, random_state=RANDOM_STATE, **params))]))
 
 
 def make_ngboost(max_depth: int = 4, min_samples_leaf: int = 20, **p):
     """Probabilistic boosting: predicts a full LogNormal distribution per household-month.
     LogNormal models log(kWh) as Normal, which matches the log-transform finding."""
-    params = dict(n_estimators=800, learning_rate=0.03, minibatch_frac=0.8)
+    params = dict(n_estimators=500, learning_rate=0.05, minibatch_frac=0.8)
     params.update(p)
     return Pipeline([("prep", preprocessor()), ("model", NGBRegressor(
         Dist=LogNormal, Base=DecisionTreeRegressor(max_depth=max_depth, min_samples_leaf=min_samples_leaf),

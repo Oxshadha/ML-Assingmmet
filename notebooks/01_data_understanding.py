@@ -192,7 +192,7 @@ PATTERNS = {
 RATES = {
     "Latin letters / char": lambda t: len(re.findall(r"[A-Za-z]", t)) / max(len(t), 1),
     "digits / char": lambda t: len(re.findall(r"\d", t)) / max(len(t), 1),
-    "punctuation / char": lambda t: len(re.findall(r"[^\w\s]", t)) / max(len(t), 1),
+    "punctuation / char": lambda t: sum(unicodedata.category(c)[0] in "PS" for c in t) / max(len(t), 1),  # Unicode P*/S* only: Sinhala vowel signs (category M) are not punctuation
     "Sinhala letters / char": lambda t: len(re.findall(r"[඀-෿]", t)) / max(len(t), 1),
     "zero-width joiners / char": lambda t: t.count(ZWJ) / max(len(t), 1),
     "line breaks / word": lambda t: t.count("\n") / max(len(t.split()), 1),

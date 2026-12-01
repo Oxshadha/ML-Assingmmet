@@ -1,0 +1,23 @@
+,EBM importance,SHAP (XGBoost),"Permutation (EBM, test)"
+day_kw,0.1628,0.1092,-0.0073
+evening_kw,0.0847,0.0567,-0.0002
+evening_ramp_kw,0.0527,0.11,0.0074
+evening_share_gt1_5kw,0.1126,0.0209,0.0024
+evening_share_gt1kw,0.1704,0.0436,0.0075
+mean_kw,0.1149,0.027,-0.0049
+night_base_kw,0.0535,0.0115,-0.0
+night_excess_kw,0.0851,0.0996,0.0044
+night_hot_minus_cool,0.1407,0.1156,0.0012
+night_kw,0.0732,0.0427,0.0031
+night_kw_cool,0.1605,0.1201,-0.0024
+night_kw_hot,0.0523,0.0605,0.0018
+night_run_max_h,0.1337,0.1983,0.003
+night_run_mean_h,0.1111,0.0209,-0.0002
+night_share_gt1_5kw,0.0623,0.0045,0.001
+night_share_gt1kw,0.1149,0.1198,0.0006
+night_switch_on_per_night,0.1557,0.1771,0.0001
+nights_with_1h_run_share,0.2849,0.559,0.0079
+p95_kw,0.0534,0.0219,0.0016
+p99_kw,0.0445,0.0302,-0.0001
+pf_loaded,0.1502,0.1079,0.0029
+std_kw,0.0503,0.1216,0.0028

@@ -1,0 +1,72 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install runtime dependencies
+        run: pip install -r requirements-app.txt pytest==7.4.4 httpx==0.28.1
+      - name: Unit and API tests
+        run: python -m pytest -q tests
+
+  docker:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t recon-sl-electricity:ci .
+      - name: Smoke-test the container
+        run: |
+          docker run -d --name api -p 8000:8000 recon-sl-electricity:ci
+          for i in $(seq 1 30); do curl -fs http://localhost:8000/health && break; sleep 2; done
+          curl -fs -X POST http://localhost:8000/predict -H 'Content-Type: application/json' -d '{"n_acs":1,"ac_hours_week":35}'
+
+  deploy-ec2:
+    needs: docker
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy over SSH
+        env:
+          HOST: ${{ secrets.EC2_HOST }}
+          USER: ${{ secrets.EC2_USER }}
+          KEY: ${{ secrets.EC2_SSH_KEY }}
+        run: |
+          if [ -z "$HOST" ]; then echo "EC2 secrets not set - skipping"; exit 0; fi
+          echo "$KEY" > key.pem && chmod 600 key.pem
+          ssh -i key.pem -o StrictHostKeyChecking=accept-new "$USER@$HOST" \
+            'cd ~/ML-Assingmmet && git pull --ff-only && docker compose up -d --build && docker image prune -f'
+          rm -f key.pem
+
+  deploy-hf-space:
+    needs: docker
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Assemble Space files
+        run: |
+          mkdir space
+          cp -r src app models requirements-app.txt space/
+          mkdir -p space/reports && cp -r reports/figures space/reports/
+          cp deploy/hf/README.md deploy/hf/Dockerfile space/
+      - name: Upload to Hugging Face
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE: ${{ secrets.HF_SPACE }}
+        run: |
+          if [ -z "$HF_TOKEN" ]; then echo "HF secrets not set - skipping"; exit 0; fi
+          pip install -q huggingface_hub
+          python -c "import os; from huggingface_hub import HfApi; HfApi(token=os.environ['HF_TOKEN']).upload_folder(folder_path='space', repo_id=os.environ['HF_SPACE'], repo_type='space', commit_message='Sync from GitHub ${{ github.sha }}')"

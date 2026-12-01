@@ -1,0 +1,114 @@
+{
+  "trained_at": "2026-12-01T18:20:43+00:00",
+  "features": [
+    "mean_kw",
+    "std_kw",
+    "p95_kw",
+    "p99_kw",
+    "night_kw",
+    "night_share_gt1kw",
+    "night_share_gt1_5kw",
+    "evening_kw",
+    "evening_share_gt1kw",
+    "evening_share_gt1_5kw",
+    "day_kw",
+    "night_kw_hot",
+    "night_kw_cool",
+    "night_hot_minus_cool",
+    "pf_loaded",
+    "night_run_mean_h",
+    "night_run_max_h",
+    "nights_with_1h_run_share",
+    "night_switch_on_per_night",
+    "night_excess_kw",
+    "night_base_kw",
+    "evening_ramp_kw"
+  ],
+  "train_homes": 1135,
+  "train_ac_homes": 198,
+  "test_homes": 282,
+  "best_params": {
+    "ebm": {
+      "learning_rate": 0.006645571568372025,
+      "max_rounds": 1017,
+      "max_bins": 32,
+      "interactions": 2,
+      "max_leaves": 2,
+      "min_samples_leaf": 4,
+      "outer_bags": 8
+    },
+    "xgboost": {
+      "n_estimators": 100,
+      "learning_rate": 0.023573252509431916,
+      "max_depth": 3,
+      "min_child_weight": 21.95227511484391,
+      "subsample": 0.9013163462080204,
+      "colsample_bytree": 0.41001167501595115,
+      "reg_lambda": 0.004291743718471356
+    }
+  },
+  "feature_medians": {
+    "mean_kw": 0.141832,
+    "std_kw": 0.1257145,
+    "p95_kw": 0.3229799985885623,
+    "p99_kw": 0.7342060017585755,
+    "night_kw": 0.14409104,
+    "night_share_gt1kw": 0.0,
+    "night_share_gt1_5kw": 0.0,
+    "evening_kw": 0.17806253,
+    "evening_share_gt1kw": 0.0013653741125068,
+    "evening_share_gt1_5kw": 0.0,
+    "day_kw": 0.10200284,
+    "night_kw_hot": 0.15339737,
+    "night_kw_cool": 0.12925102,
+    "night_hot_minus_cool": 0.013939075,
+    "pf_loaded": 0.958688,
+    "night_run_mean_h": 0.25,
+    "night_run_max_h": 0.25,
+    "nights_with_1h_run_share": 0.0,
+    "night_switch_on_per_night": 0.0070422535211267,
+    "night_excess_kw": 0.0726401224719626,
+    "night_base_kw": 0.0668999999761581,
+    "evening_ramp_kw": 0.05261816
+  },
+  "oof": {
+    "ebm": {
+      "ROC_AUC": 0.8996555738818278,
+      "PR_AUC": 0.7495375381134235,
+      "F1": 0.7354497354497355,
+      "MCC": 0.6838553483076218,
+      "Brier": 0.07449605036805952,
+      "LogLoss": 0.2624397496103736
+    },
+    "xgboost": {
+      "ROC_AUC": 0.9025473518536485,
+      "PR_AUC": 0.7661076988819838,
+      "F1": 0.7240506329113924,
+      "MCC": 0.665920878520699,
+      "Brier": 0.10455213107262479,
+      "LogLoss": 0.358601039667426
+    },
+    "logreg": {
+      "ROC_AUC": 0.8796718519237195,
+      "PR_AUC": 0.712012644267619,
+      "F1": 0.71,
+      "MCC": 0.6480231892188735,
+      "Brier": 0.10939656648943728,
+      "LogLoss": 0.3946725260596231
+    }
+  },
+  "thresholds": {
+    "ebm": {
+      "balanced": 0.38499999999999995,
+      "high_precision": 0.5106788159089299
+    },
+    "xgboost": {
+      "balanced": 0.6499999999999999,
+      "high_precision": 0.8457678556442261
+    },
+    "logreg": {
+      "balanced": 0.585,
+      "high_precision": 0.8889848142353087
+    }
+  }
+}

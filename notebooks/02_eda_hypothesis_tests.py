@@ -53,7 +53,7 @@ ax.set_xlabel("log(1 + kWh)"); ax.legend(); ax.set_title("Target distribution: t
 savefig("split_check")
 
 # %% [markdown]
-# **Observation.** No household appears in both sets. On *rows*, the KS test looks "significant", but rows from the same house are not independent, and with 39k rows even a tiny difference (D = 0.03) gets a small p-value. On **household means** (the correct unit), the test shows no meaningful difference. The two curves almost overlap.
+# **Observation.** No household appears in both sets. On *rows*, the KS test looks "significant", but rows from the same house are not independent, and with 39k rows even a tiny difference (D = 0.04) gets a small p-value. On **household means** (the correct unit), the difference is not significant (D = 0.05, p = 0.06). The two curves almost overlap.
 #
 # **Decision.** The split is representative. Lock the test set away until Notebook 05.
 
@@ -116,8 +116,9 @@ savefig("numeric_association")
 
 # %% [markdown]
 # **Observation.**
-# * **23 of 24** numeric features are significantly linked to consumption after Holm correction. The strongest are about *how much stuff the house has*: **fans (ρ = 0.49), bulbs, spending, ACs, rooms, fridges, washing machine** (ρ ≈ 0.40–0.43).
-# * **Elders 60+** is not significant (p = 0.06). **Hours at home** is barely significant, and its mutual information is ≈ 0, so it adds almost nothing.
+# * All 24 numeric features pass the Holm-corrected test. But with 3,200 households even tiny effects become "significant", so we look at the **size** of the effect.
+# * The strongest are about *how much stuff the house has*: **fans (ρ = 0.51), bulbs, rooms, washing machine, ACs, spending, fridges** (ρ ≈ 0.41–0.44).
+# * Very weak: **hours at home (ρ = 0.04, MI = 0), elders 60+ (ρ = 0.05), home business (ρ = 0.06, MI = 0)** and **water pump (MI ≈ 0.001)**. These add almost nothing on their own.
 # * No single feature explains most of the variation (best ρ ≈ 0.5), so we need a model that **combines many features**.
 #
 # **Decision.** Keep all features for now. Features that look useless (elders, hours at home, water pump, home business) will be tested in a **feature ablation experiment in Notebook 03**: we remove them and check whether cross-validated error gets worse.
@@ -167,7 +168,7 @@ kw.sort_values("epsilon_sq", ascending=False).round(4)
 
 # %% [markdown]
 # **Observation.**
-# * **Water heating (ε² = 0.13)** and **socio-economic class (0.12)** have medium effects. **House type (0.08)** and **location / CSC area (0.05)** are small-to-medium.
+# * **Water heating (ε² = 0.14)** and **socio-economic class (0.12)** have medium effects. **House type (0.08)** and **location / CSC area (0.05)** are small-to-medium.
 # * **Built period** and **tenure** are significant but have tiny effects (ε² < 0.01).
 
 
@@ -229,11 +230,11 @@ hyp.round(4)
 
 # %% [markdown]
 # **Results of the hypothesis tests (all Holm-adjusted):**
-# * **H1 ✔ AC:** homes with an AC use **2.5× more** (median 226 vs 92 kWh). This is a large effect (r = 0.66), the strongest single factor.
+# * **H1 ✔ AC:** homes with an AC use **2.5× more** (median 233 vs 93 kWh). This is a large effect (r = 0.68), the strongest single factor.
 # * **H2 ✔ Class:** consumption rises steadily from class E to A (ρ = 0.33).
-# * **H3 ✘ Solar, opposite direction!** We expected solar homes to show *lower* grid bills, but they show **higher** ones (226 vs 95). Solar owners are mostly large, wealthy, AC-owning households. This is **confounding**: solar does not raise use, but solar owners differ in other ways. The billed kWh may also record gross import rather than net use.
-# * **H4 ✔ Geyser:** an electric geyser goes with about 75% higher use.
-# * **H5 ✔ Household size:** bigger families use more *in total* (ρ = +0.26) but **less per person** (ρ = −0.31), because the fridge, TV and lights are shared ("economies of scale").
+# * **H3 ✘ Solar, opposite direction!** We expected solar homes to show *lower* grid bills, but they show **higher** ones (222 vs 95). Solar owners are mostly large, wealthy, AC-owning households. This is **confounding**: solar does not raise use, but solar owners differ in other ways. The billed kWh may also record gross import rather than net use.
+# * **H4 ✔ Geyser:** an electric geyser goes with about 85% higher use (168 vs 91 kWh).
+# * **H5 ✔ Household size:** bigger families use more *in total* (ρ = +0.27) but **less per person** (ρ = −0.30), because the fridge, TV and lights are shared ("economies of scale").
 # * **H6 ✔ Home business:** a small but real increase.
 #
 # **Why this matters for modelling.** H3 shows that **looking at one feature at a time can mislead**. We need a *multivariable* model that judges each feature *while holding the others fixed*. EBM does exactly this, and it shows each feature's effect separately, so in Notebook 06 we can check whether solar's effect turns negative once wealth and appliances are accounted for.
@@ -299,7 +300,7 @@ pv["AC adds (kWh)"].plot.bar(ax=ax[1], color="tab:red"); ax[1].set_title("Extra 
 savefig("interaction_ac_class")
 pv.round(1)
 
-# **Observation.** An AC adds about **58 kWh in class E but 105–127 kWh in classes A–D**. Richer homes run their ACs longer or have bigger ones. *The effect of one feature depends on another*: this is an **interaction**.
+# **Observation.** An AC adds about **60 kWh in class E but about 120 kWh in classes A–D**. Richer homes run their ACs longer or have bigger ones. *The effect of one feature depends on another*: this is an **interaction**.
 #
 # **Decision.** The main model should be able to learn **pairwise interactions**. EBM ("GA²M") adds a small number of automatically detected pairs, and each pair can still be drawn as a heatmap, so it stays explainable. The number of interactions will be tuned in Notebook 04.
 
@@ -308,9 +309,9 @@ pv.round(1)
 # | Finding | Evidence | Decision |
 # |---|---|---|
 # | Split by household is clean and representative | 0 overlap, KS on household means | Lock the test set until NB05 |
-# | Many weak-to-moderate signals, none dominant (max ρ ≈ 0.49) | Spearman + MI, Holm | A multivariable model is needed |
+# | Many weak-to-moderate signals, none dominant (max ρ ≈ 0.51) | Spearman + MI, Holm | A multivariable model is needed |
 # | Non-linear, threshold-like shapes | binned plots | Use non-linear models; EBM shows the shapes |
-# | AC (r = 0.66), class, geyser, house type matter most | Mann–Whitney, Kruskal–Wallis ε² | Keep them; check later that the model agrees |
+# | AC (r = 0.68), class, geyser, house type matter most | Mann–Whitney, Kruskal–Wallis ε² | Keep them; check later that the model agrees |
 # | Solar looks "positive" because of confounding | H3 | Multivariable model + check EBM's solar effect in NB06 |
 # | Weak features: elders, hours at home, water pump, business | ρ, MI ≈ 0 | **Ablation test** in NB03 |
 # | No harmful multicollinearity (all VIF < 3) | VIF | Keep all features |

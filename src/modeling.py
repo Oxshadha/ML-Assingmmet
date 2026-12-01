@@ -1,13 +1,14 @@
 """Shared modelling utilities: data split, preprocessing, model builders, metrics."""
 from __future__ import annotations
 
+import hashlib
+
 import numpy as np
 import pandas as pd
 from sklearn.compose import ColumnTransformer, TransformedTargetRegressor
 from sklearn.impute import SimpleImputer
 from sklearn.metrics import (mean_absolute_error, mean_squared_error,
                              median_absolute_error, r2_score)
-from sklearn.model_selection import GroupShuffleSplit
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
@@ -26,11 +27,17 @@ def load_dataset() -> pd.DataFrame:
     return df
 
 
+def is_test_household(household_id: str) -> bool:
+    """Stable 20% hold-out: a household's set depends only on a hash of its ID,
+    so filtering rows (outliers, months) can never move a house between sets."""
+    h = int(hashlib.md5(f"{RANDOM_STATE}-{household_id}".encode()).hexdigest(), 16)
+    return (h % 100) < TEST_SIZE * 100
+
+
 def split(df: pd.DataFrame):
     """Hold out 20% of *households* so no house appears in both train and test."""
-    gss = GroupShuffleSplit(n_splits=1, test_size=TEST_SIZE, random_state=RANDOM_STATE)
-    tr, te = next(gss.split(df, groups=df[GROUP]))
-    return df.iloc[tr].reset_index(drop=True), df.iloc[te].reset_index(drop=True)
+    te = df[GROUP].map(is_test_household).to_numpy()
+    return df[~te].reset_index(drop=True), df[te].reset_index(drop=True)
 
 
 def xy(df: pd.DataFrame):

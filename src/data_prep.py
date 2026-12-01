@@ -162,7 +162,7 @@ def build_full_dataset() -> pd.DataFrame:
     return df[["household_ID", "billing_month"] + FEATURES + [TARGET]]
 
 
-def clean_dataset(df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
+def clean_dataset(df: pd.DataFrame, max_kwh: float | None = MAX_KWH) -> tuple[pd.DataFrame, dict]:
     """Apply the cleaning rules decided in notebooks 01-03 (see src/config.py)."""
     stats = {"rows_all_months": len(df)}
     month_end = pd.to_datetime(df.billing_month) + pd.offsets.MonthEnd(0)
@@ -170,7 +170,8 @@ def clean_dataset(df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     stats["rows_in_window"] = len(df)
     n = len(df); df = df.dropna(subset=[TARGET]); stats["dropped_missing_target"] = n - len(df)
     n = len(df); df = df[df[TARGET] > 0]; stats["dropped_zero_kwh"] = n - len(df)
-    n = len(df); df = df[df[TARGET] <= MAX_KWH]; stats["dropped_above_max"] = n - len(df)
+    if max_kwh is not None:
+        n = len(df); df = df[df[TARGET] <= max_kwh]; stats["dropped_above_max"] = n - len(df)
     stats["final_rows"] = len(df)
     stats["final_households"] = int(df.household_ID.nunique())
     return df.reset_index(drop=True), stats

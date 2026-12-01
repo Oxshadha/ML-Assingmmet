@@ -24,7 +24,7 @@ from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LinearRegression, Ridge
 from sklearn.model_selection import KFold
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler
 from sklearn.tree import DecisionTreeRegressor
 from xgboost import XGBRegressor
 
@@ -44,8 +44,9 @@ def _cat(features):
 
 def preprocessor(scale: bool = False, features=FEATURES) -> ColumnTransformer:
     steps = [("impute", SimpleImputer(strategy="median", add_indicator=IMPUTE_ADD_FLAG))]
-    if scale:
-        steps.append(("scale", StandardScaler()))
+    if scale:  # linear models only - notebook 04 part C: log1p + StandardScaler won significantly
+        steps += [("log", FunctionTransformer(np.log1p, feature_names_out="one-to-one")),
+                  ("scale", StandardScaler())]
     return ColumnTransformer([
         ("cat", OneHotEncoder(handle_unknown="ignore", sparse_output=False), _cat(features)),
         ("num", Pipeline(steps), _num(features)),

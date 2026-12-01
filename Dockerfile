@@ -14,7 +14,9 @@ COPY src/ src/
 COPY api/ api/
 COPY app/ app/
 COPY models/ models/
-COPY reports/figures/ reports/figures/
+COPY reports/ reports/
+COPY data/demo/ data/demo/
+COPY data/processed/ data/processed/
 
 # run as a non-root user
 RUN useradd --create-home appuser && chown -R appuser /app

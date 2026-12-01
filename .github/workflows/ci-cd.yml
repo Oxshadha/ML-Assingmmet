@@ -31,7 +31,7 @@ jobs:
         run: |
           docker run -d --name api -p 8000:8000 recon-sl-electricity:ci
           for i in $(seq 1 30); do curl -fs http://localhost:8000/health && break; sleep 2; done
-          curl -fs -X POST http://localhost:8000/predict -H 'Content-Type: application/json' -d '{"n_acs":1,"ac_hours_week":35}'
+          curl -fs http://localhost:8000/demo-homes/Demo%20home%2001 | head -c 300
 
   deploy-ec2:
     needs: docker
@@ -58,9 +58,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Assemble Space files
         run: |
-          mkdir space
-          cp -r src app models requirements-app.txt space/
-          mkdir -p space/reports && cp -r reports/figures space/reports/
+          mkdir -p space/data
+          cp -r src app models reports requirements-app.txt space/
+          cp -r data/demo data/processed space/data/
           cp deploy/hf/README.md deploy/hf/Dockerfile space/
       - name: Upload to Hugging Face
         env:

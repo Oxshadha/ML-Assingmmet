@@ -1,0 +1,11 @@
+{
+  "what_if_factor": 0.48538433475522086,
+  "ci": [
+    0.1591896881448994,
+    0.9269578709563018
+  ],
+  "observed_ac_added_did_kwh": 33.82854583068628,
+  "observed_ac_added_ci": "10.8 \u2013 63.5",
+  "n_households": 95,
+  "source": "notebook 09 natural experiment: households that added an AC between survey waves 1 and 2"
+}

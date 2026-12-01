@@ -1,0 +1,104 @@
+{
+  "near_cliff_share": 0.24411980656758742,
+  "households_crossing_cliff": 0.4058151093439364,
+  "history_baselines": [
+    {
+      "method": "Persistence (last bill)",
+      "MAE": 18.049,
+      "MAE 95% CI": "16.5 \u2013 19.7",
+      "MedAE": 9.0,
+      "R\u00b2": 0.883,
+      "WAPE %": 14.376,
+      "tariff block acc %": 72.414
+    },
+    {
+      "method": "Average of last 3 bills",
+      "MAE": 19.473,
+      "MAE 95% CI": "17.8 \u2013 21.1",
+      "MedAE": 9.667,
+      "R\u00b2": 0.892,
+      "WAPE %": 15.51,
+      "tariff block acc %": 70.749
+    },
+    {
+      "method": "Same month last year",
+      "MAE": 33.218,
+      "MAE 95% CI": "30.6 \u2013 36.0",
+      "MedAE": 18.0,
+      "R\u00b2": 0.759,
+      "WAPE %": 26.457,
+      "tariff block acc %": 53.57
+    },
+    {
+      "method": "Survey-only EBM",
+      "MAE": 50.23,
+      "MAE 95% CI": "45.6 \u2013 56.4",
+      "MedAE": 28.059,
+      "R\u00b2": 0.378,
+      "WAPE %": 40.007,
+      "tariff block acc %": 38.055
+    },
+    {
+      "method": "Anchored: last bill + EBM seasonal change",
+      "MAE": 18.392,
+      "MAE 95% CI": "16.8 \u2013 20.0",
+      "MedAE": 9.487,
+      "R\u00b2": 0.883,
+      "WAPE %": 14.648,
+      "tariff block acc %": 70.913
+    }
+  ],
+  "did": [
+    {
+      "group": "added AC",
+      "households": 95,
+      "observed DiD (kWh)": 33.829,
+      "95% CI": "10.8 \u2013 63.5",
+      "Mann\u2013Whitney p": 0.0,
+      "model-predicted DiD (kWh)": 69.694,
+      "persistence predicts": 0.0
+    },
+    {
+      "group": "removed AC",
+      "households": 89,
+      "observed DiD (kWh)": 8.919,
+      "95% CI": "-11.8 \u2013 29.6",
+      "Mann\u2013Whitney p": 0.026,
+      "model-predicted DiD (kWh)": -37.803,
+      "persistence predicts": 0.0
+    }
+  ],
+  "changers": [
+    {
+      "group": "added AC",
+      "households": 95,
+      "MAE persistence": 57.595,
+      "MAE persistence + model change": 84.604,
+      "MAE survey-only": 117.009,
+      "anchored better for % of homes": 34.737,
+      "Wilcoxon p (persist vs anchored)": 0.0
+    },
+    {
+      "group": "removed AC",
+      "households": 89,
+      "MAE persistence": 57.461,
+      "MAE persistence + model change": 86.769,
+      "MAE survey-only": 93.294,
+      "anchored better for % of homes": 31.461,
+      "Wilcoxon p (persist vs anchored)": 0.0
+    },
+    {
+      "group": "all changers",
+      "households": 184,
+      "MAE persistence": 57.53,
+      "MAE persistence + model change": 85.651,
+      "MAE survey-only": 105.538,
+      "anchored better for % of homes": 33.152,
+      "Wilcoxon p (persist vs anchored)": 0.0
+    }
+  ],
+  "spearman_change": [
+    0.011418636795015945,
+    0.8777363713669194
+  ]
+}

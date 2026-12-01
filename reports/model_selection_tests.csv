@@ -1,0 +1,8 @@
+model,MAE,diff_vs_EBM,t,p,p_holm,significant,mean_rank
+Voting (EBM+XGB+RF),53.3267,-1.2537,-2.6221,0.0277,0.1663,False,1.5
+XGBoost (tuned),53.4287,-1.1517,-1.7625,0.1118,0.5591,False,2.2
+Ridge (baseline),53.6743,-0.906,-1.4181,0.1898,0.7594,False,3.0
+Random Forest,54.429,-0.1514,-0.1974,0.8479,1.0,False,4.7
+Stacking (EBM+XGB+RF),54.7472,0.1668,0.2797,0.786,1.0,False,5.7
+NGBoost,55.3172,0.7368,0.796,0.4465,1.0,False,6.3
+Decision Tree (baseline),63.9265,9.3461,7.593,0.0,0.0002,True,8.0

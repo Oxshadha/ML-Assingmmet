@@ -79,7 +79,7 @@ def main() -> None:
         for name, model in fitted.items():
             joblib.dump(model, MODELS_DIR / f"{name}.joblib", compress=3)
             mlflow.log_artifact(str(MODELS_DIR / f"{name}.joblib"), artifact_path="models")
-        mlflow.sklearn.log_model(fitted["ebm"], name="ebm_model",
+        mlflow.sklearn.log_model(fitted["ebm"], name="ebm_model", serialization_format="cloudpickle",
                                  registered_model_name="recon-sl-ebm-electricity")
 
         lo, hi, _ = M.ngb_interval(fitted["ngboost"], Xte, 0.8, q=calib["0.80"])

@@ -1,0 +1,9 @@
+model,diff vs EBM · ROC_AUC,diff vs EBM · ROC_AUC non-solar,p (Holm) · ROC_AUC,p (Holm) · ROC_AUC non-solar,mean rank (1 = best)
+Soft voting (EBM+XGB+RF),-0.001,-0.0012,1.0,1.0,2.5667
+XGBoost (tuned),-0.0012,0.0022,1.0,1.0,2.7333
+Stacking (EBM+XGB+RF → LogReg),-0.003,-0.0044,1.0,1.0,3.1667
+Random Forest,-0.0121,-0.0211,0.468,0.4453,4.6667
+Logistic regression,-0.0269,-0.0459,0.058,0.0949,6.0
+RBF-SVM,-0.028,-0.0298,0.0314,0.2132,6.5667
+Decision tree (depth 4),-0.043,-0.0523,0.0094,0.103,7.6
+LogReg on mean kW only,-0.1156,-0.144,0.0016,0.0001,9.0

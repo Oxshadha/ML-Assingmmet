@@ -1,0 +1,20 @@
+{
+  "ebm": {
+    "learning_rate": 0.006645571568372025,
+    "max_rounds": 1017,
+    "max_bins": 32,
+    "interactions": 2,
+    "max_leaves": 2,
+    "min_samples_leaf": 4,
+    "outer_bags": 8
+  },
+  "xgboost": {
+    "n_estimators": 100,
+    "learning_rate": 0.023573252509431916,
+    "max_depth": 3,
+    "min_child_weight": 21.95227511484391,
+    "subsample": 0.9013163462080204,
+    "colsample_bytree": 0.41001167501595115,
+    "reg_lambda": 0.004291743718471356
+  }
+}

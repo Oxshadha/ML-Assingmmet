@@ -1,0 +1,74 @@
+[
+  {
+    "household_ID": "ID0210",
+    "name": "Demo home 01",
+    "group": "found AC (survey: has AC)",
+    "survey_has_ac": true
+  },
+  {
+    "household_ID": "ID0177",
+    "name": "Demo home 02",
+    "group": "found AC (survey: has AC)",
+    "survey_has_ac": true
+  },
+  {
+    "household_ID": "ID3140",
+    "name": "Demo home 03",
+    "group": "missed AC (survey: has AC)",
+    "survey_has_ac": true
+  },
+  {
+    "household_ID": "ID3725",
+    "name": "Demo home 04",
+    "group": "missed AC (survey: has AC)",
+    "survey_has_ac": true
+  },
+  {
+    "household_ID": "ID3522",
+    "name": "Demo home 05",
+    "group": "false alarm (survey: no AC)",
+    "survey_has_ac": false
+  },
+  {
+    "household_ID": "ID3314",
+    "name": "Demo home 06",
+    "group": "false alarm (survey: no AC)",
+    "survey_has_ac": false
+  },
+  {
+    "household_ID": "ID3763",
+    "name": "Demo home 07",
+    "group": "no AC (survey: no AC)",
+    "survey_has_ac": false
+  },
+  {
+    "household_ID": "ID3428",
+    "name": "Demo home 08",
+    "group": "no AC (survey: no AC)",
+    "survey_has_ac": false
+  },
+  {
+    "household_ID": "ID5300",
+    "name": "Demo home 09",
+    "group": "unsurveyed meter",
+    "survey_has_ac": null
+  },
+  {
+    "household_ID": "ID5531",
+    "name": "Demo home 10",
+    "group": "unsurveyed meter",
+    "survey_has_ac": null
+  },
+  {
+    "household_ID": "ID4514",
+    "name": "Demo home 11",
+    "group": "unsurveyed meter",
+    "survey_has_ac": null
+  },
+  {
+    "household_ID": "ID5083",
+    "name": "Demo home 12",
+    "group": "unsurveyed meter",
+    "survey_has_ac": null
+  }
+]

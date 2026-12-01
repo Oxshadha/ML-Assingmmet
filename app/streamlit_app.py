@@ -155,9 +155,13 @@ with tab_whatif:
         scenarios["No AC at all"] = {**inputs, "n_acs": 0, "ac_hours_week": 0}
     else:
         scenarios["Add 1 AC used 6 h/day"] = {**inputs, "n_acs": 1, "ac_hours_week": 42}
-    scenarios["Switch all bulbs to LED"] = {**inputs, "lighting_kwh_week": n_bulbs * 9 * bulb_hours * 7 / 1000}
-    scenarios["Hottest month (April)"] = {**inputs, "month": 4}
-    scenarios["Coolest month (December)"] = {**inputs, "month": 12}
+    if watts > 9:
+        scenarios["Switch all bulbs to LED"] = {**inputs, "lighting_kwh_week": n_bulbs * 9 * bulb_hours * 7 / 1000}
+    for m_name, m_num in [("April (hot season)", 4), ("December (cool season)", 12)]:
+        if inputs["month"] != m_num:
+            scenarios[f"Same home in {m_name}"] = {**inputs, "month": m_num}
+    if members > 1:
+        scenarios["One person fewer"] = {**inputs, "household_members": members - 1}
     if water == "Electric geyser (grid)":
         scenarios["Replace geyser with solar heater"] = {**inputs, "water_heating": "Solar heater"}
     rows = []

@@ -22,6 +22,18 @@ from src.config import GROUP
 
 HOT, COOL = {3, 4, 5}, {11, 12, 1}
 
+# Final model inputs chosen in notebook 04: everything except the solar-export features and the
+# solar-sensitive night_to_day ratio (both added nothing and risk a "solar → AC" shortcut).
+MODEL_FEATURES = [
+    "mean_kw", "std_kw", "p95_kw", "p99_kw",
+    "night_kw", "night_share_gt1kw", "night_share_gt1_5kw",
+    "evening_kw", "evening_share_gt1kw", "evening_share_gt1_5kw", "day_kw",
+    "night_kw_hot", "night_kw_cool", "night_hot_minus_cool",
+    "pf_loaded",
+    "night_run_mean_h", "night_run_max_h", "nights_with_1h_run_share", "night_switch_on_per_night",
+    "night_excess_kw", "night_base_kw", "evening_ramp_kw",
+]
+
 
 @dataclass
 class FeatureConfig:

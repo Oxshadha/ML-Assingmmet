@@ -1,0 +1,26 @@
+feature,group,meaning,available %,AUC alone,AUC alone (non-solar homes)
+mean_kw,1 level,average power,100.0,0.7921,0.7331
+std_kw,1 level,variability,100.0,0.8464,0.7885
+p95_kw,1 level,high-load level,100.0,0.83,0.7661
+p99_kw,1 level,peak level,100.0,0.8342,0.7817
+night_kw,2 time-of-day,night power 10pm–5am,100.0,0.8241,0.7465
+night_share_gt1kw,2 time-of-day,share of night intervals > 1 kW,100.0,0.8655,0.8064
+night_share_gt1_5kw,2 time-of-day,share of night intervals > 1.5 kW,100.0,0.8284,0.7626
+evening_kw,2 time-of-day,evening power 6–10pm,100.0,0.8003,0.7227
+evening_share_gt1kw,2 time-of-day,share of evening intervals > 1 kW,100.0,0.8534,0.8055
+evening_share_gt1_5kw,2 time-of-day,share of evening intervals > 1.5 kW,100.0,0.8341,0.7853
+day_kw,2 time-of-day,midday power 10am–4pm,100.0,0.5326,0.6056
+night_to_day,2 time-of-day,night ÷ midday (solar-sensitive),100.0,0.761,0.6352
+night_kw_hot,3 season,night power Mar–May,77.0925,0.8199,0.756
+night_kw_cool,3 season,night power Nov–Jan,87.1366,0.7615,0.699
+night_hot_minus_cool,3 season,seasonal rise of night power,67.4009,0.6997,0.6772
+pf_loaded,4 power factor,power factor when > 0.8 kW,88.0176,0.6886,0.6734
+night_run_mean_h,5 behaviour,average length of night runs > 0.8 kW,100.0,0.8412,0.7873
+night_run_max_h,5 behaviour,longest night run > 0.8 kW,100.0,0.8547,0.8016
+nights_with_1h_run_share,5 behaviour,share of nights with a ≥ 1 h run,100.0,0.8535,0.8079
+night_switch_on_per_night,5 behaviour,compressor-like switch-ons per night,100.0,0.8416,0.7852
+night_excess_kw,5 behaviour,night power above own night baseline,100.0,0.8449,0.771
+night_base_kw,5 behaviour,night baseline (fridge/standby),100.0,0.7253,0.6616
+evening_ramp_kw,5 behaviour,evening minus midday power,100.0,0.7678,0.6306
+solar_export_kwh_day,6 solar,solar export per day,100.0,0.6879,0.5022
+exports_solar,6 solar,home exports solar (0/1),100.0,0.6896,0.5

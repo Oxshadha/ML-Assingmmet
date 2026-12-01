@@ -1,0 +1,6 @@
+,all homes,all homes,non-solar homes,non-solar homes,solar homes,solar homes
+,mean,std,mean,std,mean,std
+set,,,,,,
+all features,0.887,0.026,0.846,0.031,0.826,0.073
+night-only physics,0.881,0.031,0.844,0.038,0.831,0.074
+no solar features,0.886,0.024,0.844,0.033,0.832,0.069

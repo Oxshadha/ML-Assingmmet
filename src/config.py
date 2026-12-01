@@ -18,8 +18,12 @@ GROUP = "household_ID"
 # Months used for modelling -> notebook 01, section "Which months to use"
 MODEL_MONTH_START = "2024-01-01"
 MODEL_MONTH_END = "2024-10-31"
-# Extreme-value rule -> notebook 03, section "Outlier experiment"
-MAX_KWH = 1500
+# Extreme-value rule -> notebook 03, E2: no rule helped significantly, so keep every bill
+MAX_KWH = None
+# Target transform -> notebook 03, E1: sqrt significantly beat raw for both probe models
+TARGET_TRANSFORM = "sqrt"
+# Imputation -> notebook 03, E3: no method beat plain median, so use the simplest
+IMPUTE_ADD_FLAG = False
 
 RANDOM_STATE = 42
 

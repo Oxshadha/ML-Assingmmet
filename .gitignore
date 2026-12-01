@@ -1,0 +1,19 @@
+# Raw RECON-SL data (5+ GB) — download from IEEE DataPort, never commit
+data/raw/
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+# Experiment tracking (local MLflow store)
+mlruns/
+mlflow.db
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
+# Secrets
+.env
+*.pem
+# Unfiltered intermediate file (rebuilt by src/data_prep.py)
+data/interim/

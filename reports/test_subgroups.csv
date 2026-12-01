@@ -1,0 +1,13 @@
+subgroup,homes,AC homes,ROC-AUC,PR-AUC,recall,false-alarm rate
+solar = non-solar,258,31,0.8833,0.6614,0.5806,0.0485
+solar = solar,24,15,0.8519,0.9024,0.8,0.3333
+socio_economic_class = SEC A,75,26,0.887,0.8276,0.8462,0.1429
+socio_economic_class = SEC B,74,15,0.9232,0.8232,0.3333,0.0169
+socio_economic_class = SEC C,85,5,0.775,0.4111,0.6,0.0625
+socio_economic_class = SEC D,38,0,,,,0.0263
+socio_economic_class = SEC E,10,0,,,,0.0
+data = < 90 days,47,7,0.9893,0.9478,0.7143,0.0
+data = 90–180 days,127,22,0.8736,0.6953,0.6364,0.0857
+data = > 180 days,108,17,0.914,0.7349,0.6471,0.0549
+AC type = fixed-speed AC,10,10,,,0.5,
+AC type = inverter AC,36,36,,,0.6944,

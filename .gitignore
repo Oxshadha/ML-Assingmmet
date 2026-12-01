@@ -17,3 +17,5 @@ mlflow.db
 *.pem
 # Unfiltered intermediate file (rebuilt by src/data_prep.py)
 data/interim/
+# CV result cache (recomputed by the notebooks)
+reports/cache/

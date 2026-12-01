@@ -1,0 +1,41 @@
+group,feature,households,mean_kWh,MAE,WAPE_%,KW p (abs err)
+A,socio_economic_class,138,199.994,94.027,47.015,0.0
+B,socio_economic_class,187,137.894,59.646,43.255,0.0
+C,socio_economic_class,303,105.05,34.837,33.162,0.0
+D,socio_economic_class,125,90.919,31.269,34.392,0.0
+E,socio_economic_class,52,85.295,34.805,40.806,0.0
+Flat / apartment,house_type,13,98.585,23.553,23.891,0.0
+"Other (annex, line room, twin, shanty)",house_type,6,83.305,25.695,30.844,0.0
+Single house - 1 floor,house_type,517,105.598,38.523,36.481,0.0
+Single house - 2 floors,house_type,245,154.473,66.754,43.214,0.0
+Single house - 3+ floors,house_type,24,285.264,154.196,54.054,0.0
+has AC,has_ac,104,274.655,129.812,47.264,0.0
+no AC,has_ac,701,103.29,38.347,37.125,0.0
+0,has_solar,736,109.917,41.909,38.128,0.0
+1,has_solar,69,294.116,139.925,47.575,0.0
+Owned,tenure,696,128.199,52.18,40.703,0.0
+Rent-free,tenure,11,119.308,25.759,21.59,0.0
+Rented,tenure,98,107.432,39.071,36.368,0.0
+Aluthgama,csc_area,30,126.147,49.366,39.134,0.0
+Ambalangoda,csc_area,22,98.75,45.167,45.739,0.0
+Boralasgamuwa,csc_area,23,189.757,57.289,30.191,0.0
+Dalugama,csc_area,18,176.034,91.018,51.705,0.0
+Galle,csc_area,36,134.36,47.335,35.23,0.0
+Hikkaduwa,csc_area,27,84.101,34.399,40.903,0.0
+Ja-Ela,csc_area,18,98.347,36.64,37.256,0.0
+Kalutara,csc_area,41,112.89,53.094,47.031,0.0
+Kandana,csc_area,19,139.758,27.637,19.775,0.0
+Keselwatta,csc_area,37,122.448,48.136,39.311,0.0
+Kolonnawa,csc_area,17,171.339,74.819,43.667,0.0
+Kotikawatta,csc_area,23,100.088,38.19,38.156,0.0
+Mahara,csc_area,28,138.099,62.683,45.39,0.0
+Maharagama,csc_area,32,210.155,102.21,48.636,0.0
+Moratuwa North,csc_area,120,118.495,50.238,42.397,0.0
+Moratuwa South,csc_area,75,107.964,43.137,39.955,0.0
+Negombo,csc_area,25,122.425,56.061,45.792,0.0
+Nugegoda,csc_area,28,165.38,70.94,42.895,0.0
+Panadura,csc_area,84,111.388,39.861,35.785,0.0
+Payagala,csc_area,51,90.668,24.349,26.855,0.0
+Pita-Kotte,csc_area,21,161.995,65.723,40.571,0.0
+Seeduwa,csc_area,15,104.007,45.46,43.709,0.0
+Wattala,csc_area,15,135.906,47.289,34.795,0.0

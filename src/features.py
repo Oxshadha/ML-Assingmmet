@@ -29,6 +29,7 @@ class FeatureConfig:
     spike_rule: str = "drop>15"
     max_days: int | None = None
     months: tuple | None = None
+    advanced: bool = True        # behavioural "how an AC runs" features (notebook 04)
 
 
 def clean_readings(r: pd.DataFrame, cfg: FeatureConfig) -> pd.DataFrame:
@@ -85,4 +86,42 @@ def household_features(r: pd.DataFrame, cfg: FeatureConfig | None = None) -> pd.
     exp = r.kw_export.clip(lower=0) if "kw_export" in r else pd.Series(0.0, index=r.index)
     f["solar_export_kwh_day"] = (exp * 0.25).groupby(r[GROUP], observed=True).sum() / f.n_days
     f["exports_solar"] = (f.solar_export_kwh_day > 0.05).astype(int)
+    if cfg.advanced:
+        f = f.join(behaviour_features(r))
     return f
+
+
+def behaviour_features(r: pd.DataFrame) -> pd.DataFrame:
+    """How the load behaves at night, the time ACs run and solar produces nothing.
+
+    * compressor runs : consecutive 15-min intervals above 0.8 kW (an AC runs for long stretches;
+                        a kettle or iron does not)
+    * switch-on events: a jump of +0.6 to +2.5 kW between consecutive readings (compressor start)
+    * excess night load: night power above the home's own night baseline (10th percentile),
+                        which removes the fridge/standby load so big homes are not confused with AC homes
+    * evening ramp    : evening power minus daytime power
+    """
+    n = r[r.night].sort_values([GROUP, "ts"])
+    hh = n[GROUP]
+    step = n.ts.diff().dt.total_seconds().eq(900) & hh.eq(hh.shift())
+    on = n.kw > 0.8
+    new_run = on & ~(on.shift(fill_value=False) & step)
+    run_id = new_run.cumsum().where(on)
+    runs = n.assign(run=run_id).dropna(subset=["run"]).groupby([GROUP, "run"], observed=True).size() * 0.25
+    run_stats = runs.groupby(level=0, observed=True).agg(night_run_mean_h="mean", night_run_max_h="max")
+    nights = n.groupby(GROUP, observed=True).day.nunique()
+    long_runs = runs[runs >= 1.0].groupby(level=0, observed=True).size()
+    jump = n.kw.diff().where(step)
+    events = (jump.between(0.6, 2.5)).groupby(hh, observed=True).sum()
+    base = n.groupby(GROUP, observed=True).kw.transform(lambda s: s.quantile(.10))
+    out = pd.DataFrame(index=nights.index)
+    out = out.join(run_stats)
+    out["nights_with_1h_run_share"] = (long_runs / nights).reindex(out.index).fillna(0).clip(upper=1)
+    out["night_switch_on_per_night"] = (events / nights).reindex(out.index)
+    out["night_excess_kw"] = (n.kw - base).groupby(hh, observed=True).mean()
+    out["night_base_kw"] = base.groupby(hh, observed=True).first()
+    eve = r[r.evening].groupby(GROUP, observed=True).kw.mean()
+    day = r[r.daytime].groupby(GROUP, observed=True).kw.mean()
+    out["evening_ramp_kw"] = (eve - day).reindex(out.index)
+    out[["night_run_mean_h", "night_run_max_h"]] = out[["night_run_mean_h", "night_run_max_h"]].fillna(0)
+    return out

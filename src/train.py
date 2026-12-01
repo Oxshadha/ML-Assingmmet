@@ -1,7 +1,7 @@
 """Final training run: fit the models chosen in notebook 05 and save deployable artefacts.
 
   * EBM (main model, tuned)          -> point prediction + exact explanations
-  * NGBoost (LogNormal)              -> 80% prediction interval
+  * NGBoost (LogNormal)              -> 80% prediction interval (conformal-calibrated, NB05b)
   * XGBoost (tuned), Ridge baseline  -> kept for comparison in the app
 
 Hyperparameters come from models/best_params.json (written by notebook 05).
@@ -32,6 +32,7 @@ def main() -> None:
     MODELS_DIR.mkdir(exist_ok=True)
     REPORTS_DIR.mkdir(exist_ok=True)
     best = json.loads((MODELS_DIR / "best_params.json").read_text())
+    calib = json.loads((MODELS_DIR / "interval_calibration.json").read_text())["q"]
     mlflow.set_tracking_uri(f"sqlite:///{ROOT / 'mlflow.db'}")
     mlflow.set_experiment("recon-sl-household-electricity")
 
@@ -62,7 +63,9 @@ def main() -> None:
                 res |= {f"cv_{k}": float(cv[k].mean()) for k in ["MAE", "RMSE", "R2"]}
                 if name == "ngboost":
                     for lvl in (0.8, 0.95):
-                        lo, hi, _ = M.ngb_interval(model, Xte, lvl)
+                        lo, hi, _ = M.ngb_interval(model, Xte, lvl)            # raw NGBoost
+                        res |= {f"test_raw_{k}": v for k, v in interval_metrics(yte, lo, hi, lvl).items()}
+                        lo, hi, _ = M.ngb_interval(model, Xte, lvl, q=calib[f"{lvl:.2f}"])  # conformal
                         res |= {f"test_{k}": v for k, v in interval_metrics(yte, lo, hi, lvl).items()}
                 if name in best:
                     mlflow.log_params({f"{name}__{k}": v for k, v in best[name].items()})
@@ -79,7 +82,7 @@ def main() -> None:
         mlflow.sklearn.log_model(fitted["ebm"], name="ebm_model",
                                  registered_model_name="recon-sl-ebm-electricity")
 
-        lo, hi, _ = M.ngb_interval(fitted["ngboost"], Xte, 0.8)
+        lo, hi, _ = M.ngb_interval(fitted["ngboost"], Xte, 0.8, q=calib["0.80"])
         test.assign(ngb_lo80=lo, ngb_hi80=hi).to_csv(REPORTS_DIR / "test_predictions.csv", index=False)
 
         metadata = {

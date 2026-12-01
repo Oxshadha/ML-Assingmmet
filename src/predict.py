@@ -31,6 +31,7 @@ def load_artifacts() -> dict:
         "ebm": joblib.load(MODELS_DIR / "ebm.joblib"),
         "ngboost": joblib.load(MODELS_DIR / "ngboost.joblib"),
         "metadata": json.loads((MODELS_DIR / "metadata.json").read_text()),
+        "interval_q": json.loads((MODELS_DIR / "interval_calibration.json").read_text())["q"],
     }
 
 
@@ -69,7 +70,8 @@ def predict(inputs: dict) -> dict:
     art = load_artifacts()
     X = to_frame(inputs)
     kwh = float(np.clip(art["ebm"].predict(X)[0], 0, None))
-    lo, hi, med = ngb_interval(art["ngboost"], X, INTERVAL_LEVEL)
+    # conformal-calibrated range (notebook 05b): guaranteed ~80% coverage
+    lo, hi, med = ngb_interval(art["ngboost"], X, INTERVAL_LEVEL, q=art["interval_q"][f"{INTERVAL_LEVEL:.2f}"])
     lo, hi = float(lo[0]), float(hi[0])
     exp = explain(X)
     return {

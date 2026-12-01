@@ -118,11 +118,18 @@ def make_ngboost(max_depth: int = 4, min_samples_leaf: int = 20, **p):
         verbose=False, random_state=RANDOM_STATE, **params))])
 
 
-def ngb_interval(pipe: Pipeline, X, level: float = 0.8):
-    """Lower, upper and median of the predicted kWh distribution."""
+def ngb_interval(pipe: Pipeline, X, level: float = 0.8, q: float | None = None):
+    """Lower, upper and median kWh for one interval level.
+
+    NGBoost gives log(kWh) ~ Normal(mu, sigma). Without `q` the interval is the model's own
+    mu ± z·sigma (found to be over-confident in notebook 05). With `q` from the conformal
+    calibration (notebook 05b) it is mu ± q·sigma, which has the promised coverage.
+    """
+    from scipy.stats import norm
     dist = pipe[-1].pred_dist(pipe[:-1].transform(X))
-    a = (1 - level) / 2
-    return dist.dist.ppf(a), dist.dist.ppf(1 - a), dist.dist.median()
+    mu, sigma = np.log(dist.params["scale"]), dist.params["s"]
+    k = norm.ppf((1 + level) / 2) if q is None else q
+    return np.exp(mu - k * sigma), np.exp(mu + k * sigma), np.exp(mu)
 
 
 class AveragingEnsemble(BaseEstimator, RegressorMixin):

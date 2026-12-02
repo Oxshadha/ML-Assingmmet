@@ -21,6 +21,10 @@ EMOJI = re.compile("[\U0001F300-\U0001FAFF☀-➿️]")
 BYLINE = re.compile(r"^\s*\([^)]{0,80}\)\s*")
 ZW = re.compile("[‌‍]")
 LEVELS = ["raw", "no_artefacts", "no_joiners", "tidy", "no_punct"]
+# A Sinhala word = a run of Sinhala-block characters (letters AND vowel signs) or of Latin letters or digits.
+# scikit-learn's default token pattern (\b\w\w+\b) must NOT be used: vowel signs and the virama are
+# combining marks, not \w, so it cuts words apart (e.g. "ආර්ථිකය" -> "ආර", "කය"; "ලංකාවේ" is lost).
+WORD_TOKEN = r"[\u0D80-\u0DFF\u200D]+|[A-Za-z]+|\d+"
 
 
 def no_artefacts(t: str) -> str:

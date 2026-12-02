@@ -32,7 +32,7 @@ from sklearn.svm import LinearSVC
 
 from src.config import FIGURES_DIR, REPORTS_DIR, NORMALISATION, MAX_WORDS
 from src.download import load_raw
-from src.text import normalise, truncate
+from src.text import normalise, truncate, WORD_TOKEN
 from src.evaluation import grouped_cv, compare
 
 sns.set_theme(style="whitegrid", context="notebook")
@@ -72,17 +72,29 @@ def plot(res, title, name):
 # * **combinations** of word and character units
 #
 # All use sublinear TF-IDF (step B tests the weighting).
+#
+# **First, what counts as a word?** scikit-learn's default word tokeniser keeps runs of `\w` characters. In Sinhala, the vowel signs (e.g. ා, ේ) and the virama (්) are **combining marks**, which Python does not count as `\w`, so the default tokeniser cuts words apart. An earlier version of this notebook used it by mistake. The cell below shows the damage; all word features now use a Sinhala-aware pattern (`WORD_TOKEN` in `src/text.py`).
+
+# %%
+import re
+example = "ශ්රී ලංකාවේ ආර්ථිකය සහ විවිධ ක්ෂේත්ර"
+print("default tokeniser :", re.findall(r"(?u)\b\w\w+\b", example))
+print("Sinhala-aware     :", re.findall(WORD_TOKEN, example))
+sample = dev.clean.sample(500, random_state=0)
+n_default = sample.map(lambda t: len(re.findall(r"(?u)\b\w\w+\b", t))).sum(); n_fixed = sample.map(lambda t: len(re.findall(WORD_TOKEN, t))).sum()
+print(f"500 texts: default finds {n_default:,} tokens, Sinhala-aware {n_fixed:,}, whitespace split {sample.str.split().map(len).sum():,}")
 
 # %%
 tf = dict(sublinear_tf=True, min_df=2)
+wtf = dict(token_pattern=WORD_TOKEN, **tf)
 A = {
-    "word 1": lambda: TfidfVectorizer(analyzer="word", ngram_range=(1, 1), **tf),
-    "word 1-2": lambda: TfidfVectorizer(analyzer="word", ngram_range=(1, 2), **tf),
+    "word 1": lambda: TfidfVectorizer(analyzer="word", ngram_range=(1, 1), **wtf),
+    "word 1-2": lambda: TfidfVectorizer(analyzer="word", ngram_range=(1, 2), **wtf),
     "char_wb 2-5": lambda: TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 5), max_features=150000, **tf),
     "char 2-5": lambda: TfidfVectorizer(analyzer="char", ngram_range=(2, 5), max_features=150000, **tf),
-    "word 1-2 + char_wb 2-5": lambda: make_union(TfidfVectorizer(analyzer="word", ngram_range=(1, 2), **tf),
+    "word 1-2 + char_wb 2-5": lambda: make_union(TfidfVectorizer(analyzer="word", ngram_range=(1, 2), **wtf),
                                                  TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 5), max_features=150000, **tf)),
-    "word 1-2 + char 2-5": lambda: make_union(TfidfVectorizer(analyzer="word", ngram_range=(1, 2), **tf),
+    "word 1-2 + char 2-5": lambda: make_union(TfidfVectorizer(analyzer="word", ngram_range=(1, 2), **wtf),
                                               TfidfVectorizer(analyzer="char", ngram_range=(2, 5), max_features=150000, **tf)),
 }
 resA, tabA = run(A, "word 1-2 + char_wb 2-5", "A")
@@ -91,16 +103,26 @@ tabA.round(4)
 # %%
 plot(resA, "Step A: text units", "A_units")
 
+# %%
+# effect of the tokeniser fix: the same word options with the broken default tokeniser (results kept from the earlier run)
+fix = pd.DataFrame({k: {"broken tokeniser": pd.read_csv(CACHE / f"04_Abroken_{k.split(' · ')[1].replace(' ', '_').replace('+', 'plus')}_{k.split(' · ')[0]}.csv").accuracy.mean(),
+                        "Sinhala-aware": v.accuracy.mean()} for k, v in resA.items() if "word" in k}).T
+fix["gain"] = fix["Sinhala-aware"] - fix["broken tokeniser"]; fix.round(4)
+
 # %% [markdown]
-# **Observation (step A).**
-# * **Character n-grams beat words by more than 10 points**: words alone reach 72.7%, word pairs 75.6–76.0%, character 2–5-grams 86.0–86.4%.
+# **Observation (step A, Sinhala-aware word tokeniser).**
+# * **The tokeniser fix matters a lot for words:** word 1-grams rise from 72.7% to 81.7–82.0% (+9 points), word 1–2-grams from 75.6–76.0% to 82.3–82.9%. With the broken default tokeniser, words were judged on fragments.
+# * **Character n-grams still beat words clearly:** char 2–5 reaches 86.0–86.4%, about 4 points above the best word model (p < 0.001).
 #   * Sinhala carries grammar *inside* words (case, tense and politeness endings), and the spelling and encoding habits found in NB02 live at character level.
 #   * Whole words also suffer from sparsity: each inflected form is a separate "word".
-# * **Adding words to characters slightly hurts** (−0.4 to −1.2 points): the weaker word features dilute the character signal in the shared model.
-# * **Crossing word boundaries helps:** `char` (n-grams may span the space between words) beats `char_wb` (n-grams kept inside words), by +0.5 points. Frequent word junctions (e.g. a word ending followed by a particle) are informative.
-# * `char 2-5` is **significantly better** than the previous `word 1-2 + char_wb 2-5` (+1.2 points; p = 0.008 LogReg, p = 0.0001 SVM).
+# * **Crossing word boundaries helps:** `char` beats `char_wb` by about +0.5 points; word junctions (a word ending followed by a particle) are informative.
+# * **Adding words to characters now helps slightly** (+0.3 to +0.4 points over char 2–5) instead of hurting, mostly on **social media (+1.7 to +1.9 points)**. The difference is **not significant** (p = 0.22–0.26).
+# * The words make **some different errors** from the characters (they help where characters are weakest). That suggests using them as a separate model in an ensemble, rather than mixing them into one feature matrix.
 #
-# ## ✅ Decision A: character 2–5-grams across word boundaries, without word features
+# ## ✅ Decision A: character 2–5-grams across word boundaries as the main representation
+# * Adding words to the same model is not a significant gain, and it would make the matrix larger and the explanations mixed, so the main representation stays **char 2–5**.
+# * The Sinhala-aware **word model is kept as a candidate ensemble member** and tested in NB05, step 5.
+#
 # The exact n-gram range and vocabulary size are tuned in step D.
 
 # %% [markdown]
@@ -257,7 +279,7 @@ tabE.round(4)
 # ## Summary of Notebook 04: the final text representation
 # | Step | Question | Evidence | Decision |
 # |---|---|---|---|
-# | A | units | char n-grams beat words by > 10 points; adding words hurts; crossing word boundaries helps (+1.2 vs reference, p ≤ 0.008) | **character n-grams across word boundaries** |
+# | A | units | with a Sinhala-aware tokeniser, char n-grams beat words by ~4 points (p < 0.001); adding words gives +0.3–0.4 (not significant); crossing word boundaries helps | **character n-grams across word boundaries**; word model kept as a candidate ensemble member |
 # | B | weighting | raw counts −3 points; no IDF −1 point; sublinear TF-IDF ≈ binary + IDF | **sublinear TF-IDF** |
 # | C | normalisation / scaling | L2 best; L1 collapses; no norm −4 (SVM); per-feature scaling inflates rare n-grams | **L2 row-normalisation, no per-feature scaling** |
 # | D1 | n-gram range | plateau 1–4 … 1–6 (all p ≥ 0.18) | **2–5** |

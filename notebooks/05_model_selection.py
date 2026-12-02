@@ -358,3 +358,194 @@ pd.DataFrame(rows).set_index("model").round(4)
 #   * **11× the training time** (LightGBM inside);
 #   * **losing exact explanations:** NB-SVM's score is a sum of per-n-gram contributions, which the app shows to the user; a vote with a 600-tree model is not.
 # * **Kept as a secondary comparison: soft vote NB-SVM + LightGBM.** It is the simplest ensemble with the full gain. It is fixed now, before the test set is opened, and reported next to NB-SVM in NB06. This shows whether the small gain also appears on unseen data, without choosing the model on the test set.
+
+# %% [markdown]
+# ## Step 5 · Giving the ensemble a fair chance
+# The ensemble gain (+0.8 to +1.0 pt, 9/10 folds) was consistent but not significant with 10 fold scores. Before any final verdict, two things in the comparison were **unfair to the ensemble** and are fixed here:
+# 1. **LightGBM was never tuned** (screening defaults), while NB-SVM was. A weak member limits the ensemble.
+# 2. **The members are similar**: all use the same character n-grams. Ensembles gain most from members that make *different* errors.
+#
+# Then, with the ensemble design **fixed in advance**, a more powerful test is run: **10 repeats of 5-fold grouped CV with the corrected t-test** (Bouckaert & Frank, 2004, recommend 10 repeats for this test). It uses new seeds, and it is reported as an extension, made because the 5 × 2 test was inconclusive.
+#
+# ### 5a · Tuning LightGBM
+# Same seed-0 fold matrices as for the other models, but only the **first 3 of the 5 folds**: each LightGBM fit takes minutes, and LightGBM is only an ensemble member here, so a smaller budget (15 trials) is enough. Optuna's **median pruner** stops a trial early when its first folds are already below the median of earlier trials. Trials are saved to a small SQLite file after each one, so the study can resume after an interruption.
+
+# %%
+def lgbm(**p):
+    return LGBMClassifier(subsample=0.8, subsample_freq=1, n_jobs=-1, random_state=42, verbose=-1, **p)
+
+def lgbm_objective(t):
+    p = dict(n_estimators=t.suggest_int("n_estimators", 300, 1500, step=100), learning_rate=t.suggest_float("learning_rate", 0.02, 0.2, log=True),
+             num_leaves=t.suggest_int("num_leaves", 7, 127, log=True), colsample_bytree=t.suggest_float("colsample_bytree", 0.05, 0.5, log=True),
+             min_child_samples=t.suggest_int("min_child_samples", 5, 60, log=True), reg_lambda=t.suggest_float("reg_lambda", 1e-3, 10, log=True))
+    accs = []
+    for k, (Xtr, Xva, tr, va) in enumerate(FOLDS[:3]):
+        accs.append(((lgbm(**p).fit(Xtr, y[tr]).predict_proba(Xva)[:, 1] >= 0.5) == y[va]).mean())
+        t.report(float(np.mean(accs)), k)
+        if t.should_prune(): raise optuna.TrialPruned()
+    return float(np.mean(accs))
+
+f = CACHE / "05_optuna_lightgbm.csv"
+if f.exists():
+    lgb_trials = pd.read_csv(f)
+else:
+    st = optuna.create_study(study_name="lightgbm", storage=f"sqlite:///{CACHE / '05_optuna_lightgbm.db'}", load_if_exists=True,
+                             direction="maximize", sampler=optuna.samplers.TPESampler(seed=42),
+                             pruner=optuna.pruners.MedianPruner(n_startup_trials=4, n_warmup_steps=1))
+    if len(st.trials) == 0:   # first trial = screening defaults, as the reference
+        st.enqueue_trial(dict(n_estimators=600, learning_rate=0.05, num_leaves=31, colsample_bytree=0.3, min_child_samples=20, reg_lambda=1e-3))
+    for t in st.trials:   # a trial cut off by an interruption is marked failed, then the study resumes
+        if t.state == optuna.trial.TrialState.RUNNING: st.tell(t.number, state=optuna.trial.TrialState.FAIL)
+    t0 = time.time(); st.optimize(lgbm_objective, n_trials=15 - len([t for t in st.trials if t.state.is_finished()]))
+    print(f"tuning took {(time.time() - t0) / 60:.0f} min")
+    lgb_trials = st.trials_dataframe(); lgb_trials.to_csv(f, index=False)
+done = lgb_trials[lgb_trials.state == "COMPLETE"].sort_values("value", ascending=False)
+print(f"{len(done)} complete, {(lgb_trials.state == 'PRUNED').sum()} pruned; screening defaults (trial 0) = {lgb_trials.value.iloc[0]:.4f} on 3 folds")
+done[["number", "value"] + [c for c in done if c.startswith("params_")]].head(8).round(4)
+
+# %% [markdown]
+# **Observation (LightGBM tuning, 15 trials, 207 min).** Tuning gains only **+0.2 to +0.3 points** on the 3 tuning folds: best 87.45% vs 87.14% for the screening defaults. The good settings agree with each other: **very low column sampling (7–11% of n-grams per tree)**, learning rate ≈ 0.04–0.05, ~10 texts per leaf and 800–1200 trees. Five weak trials were pruned early.
+#
+# **Decision.** Use **trial 12** (87.38%, 1.6 min per fit), not trial 4 (87.45%, 7.3 min per fit). The 0.07-point difference is far below the fold-to-fold spread (sd ≈ 0.7), and trial 12 is 4.5× faster. That matters for the 50-fit test that follows and for retraining the app's model. Tuned LightGBM: n_estimators 1200, learning_rate 0.045, num_leaves 23, colsample_bytree 0.10, min_child_samples 11, reg_lambda 0.026.
+
+# %% [markdown]
+# ### 5b · A more diverse member: a word-level model
+# NB04 (after fixing the Sinhala word tokeniser) found word 1–2-grams at ~82–83%, about 4 points below characters, but helping where characters are weakest (social media). As a **separate** ensemble member it can add different errors without diluting the character model. It uses NB-SVM on binarised word 1–2-gram presence, tuned like the character NB-SVM (same seed-0 folds, 30 Optuna trials).
+
+# %%
+from sklearn.feature_extraction.text import TfidfVectorizer
+from src.text import WORD_TOKEN
+def word_vec():
+    return TfidfVectorizer(analyzer="word", token_pattern=WORD_TOKEN, ngram_range=(1, 2), min_df=2, sublinear_tf=True, dtype=np.float32)
+WFOLDS = []
+for _, _, tr, va in FOLDS:
+    v = word_vec(); WFOLDS.append((v.fit_transform(dev.clean.iloc[tr]), v.transform(dev.clean.iloc[va]), tr, va))
+print(f"word vocabulary per fold ≈ {WFOLDS[0][0].shape[1]:,} word 1–2-grams")
+
+def cv_acc_on(folds, build):
+    return float(np.mean([((build().fit(Xtr, y[tr]).predict_proba(Xva)[:, 1] >= 0.5) == y[va]).mean() for Xtr, Xva, tr, va in folds]))
+f = CACHE / "05_optuna_word_nbsvm.csv"
+if f.exists():
+    wtr = pd.read_csv(f)
+else:
+    st = optuna.create_study(direction="maximize", sampler=optuna.samplers.TPESampler(seed=42))
+    st.optimize(lambda t: cv_acc_on(WFOLDS, lambda: NBSVM(alpha=t.suggest_float("alpha", 0.01, 2, log=True),
+                                                          C=t.suggest_float("C", 0.005, 10, log=True), binarize=True)), n_trials=30)
+    wtr = st.trials_dataframe(); wtr.to_csv(f, index=False)
+wtr.sort_values("value", ascending=False)[["value", "params_C", "params_alpha"]].head(6).round(4)
+
+# %% [markdown]
+# **Observation.** The word-level NB-SVM reaches **82.4%** (C ≈ 0.5, α ≈ 1; flat for α between 0.5 and 2), in line with NB04's word models and about 4–5 points below the character NB-SVM. **Settings:** C = 0.5, α = 1.0, binarised.
+#
+# ### 5c · The decisive test: 10 × 5-fold grouped CV, designs fixed in advance
+# **Fixed before the test runs:**
+# | Name | What it is |
+# |---|---|
+# | `nbsvm` (reference) | char NB-SVM (binarised, α 0.5, C 0.1) |
+# | `lightgbm_tuned` | tuned LightGBM on char n-grams (trial 12) |
+# | **E1** `vote nbsvm+lgbm` | average of the two probabilities |
+# | **E2** `vote nbsvm+lgbm+word` | + word NB-SVM (word 1–2-grams, α 1.0, C 0.5) |
+# | **E3** `stack all four` | logistic-regression meta-learner over char NB-SVM, LightGBM, word NB-SVM and the style-feature model, trained on the out-of-fold predictions of the other 4 folds in the same repeat |
+#
+# **Protocol:** 10 new repeats (seeds 200–209) × 5 source-grouped folds = **50 fold scores** per model. The Nadeau–Bengio corrected t-test with 10 repeats is the setting recommended by Bouckaert & Frank (2004). All 4 comparisons against `nbsvm` are Holm-adjusted. Each fold's predictions are saved as soon as they are made, so the run can resume.
+
+# %%
+from src.style import StyleFeatures
+STYLE_ALL = StyleFeatures().transform(dev.clean)   # per-text values, no fitting involved
+LGB_TUNED = dict(n_estimators=1200, learning_rate=0.045, num_leaves=23, colsample_bytree=0.10, min_child_samples=11, reg_lambda=0.026)
+REP_DIR = CACHE / "05_rep10"; REP_DIR.mkdir(exist_ok=True)
+
+def run_fold(r, k, tr, va):
+    f = REP_DIR / f"r{r}_k{k}.csv"
+    if f.exists(): return pd.read_csv(f)
+    t0 = time.time(); part = pd.DataFrame({"repeat": r, "fold": k, "idx": va, "y": y[va], "domain": domains[va]})
+    v = tfidf(dtype=np.float32); Xtr, Xva = v.fit_transform(dev.clean.iloc[tr]), v.transform(dev.clean.iloc[va])
+    part["nbsvm"] = NBSVM(alpha=0.5, C=0.1, binarize=True).fit(Xtr, y[tr]).predict_proba(Xva)[:, 1]
+    part["lightgbm_tuned"] = lgbm(**LGB_TUNED).fit(Xtr, y[tr]).predict_proba(Xva)[:, 1]
+    w = word_vec(); Wtr, Wva = w.fit_transform(dev.clean.iloc[tr]), w.transform(dev.clean.iloc[va])
+    part["word_nbsvm"] = NBSVM(alpha=1.0, C=0.5, binarize=True).fit(Wtr, y[tr]).predict_proba(Wva)[:, 1]
+    part["style"] = make_pipeline(StandardScaler(), LogisticRegression(max_iter=2000)).fit(STYLE_ALL[tr], y[tr]).predict_proba(STYLE_ALL[va])[:, 1]
+    part["sec"] = time.time() - t0; part.to_csv(f, index=False); return part
+
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+t0 = time.time(); parts = []
+for r in range(10):
+    for k, (tr, va) in enumerate(StratifiedGroupKFold(5, shuffle=True, random_state=200 + r).split(dev.clean, y, groups)):
+        parts.append(run_fold(r, k, tr, va))
+rep = pd.concat(parts, ignore_index=True)
+print(f"50 folds ready ({(time.time() - t0) / 60:.0f} min this run; mean {rep.groupby(['repeat', 'fold']).sec.first().mean():.0f} s per fold)")
+
+# %%
+rep["E1 vote nbsvm+lgbm"] = rep[["nbsvm", "lightgbm_tuned"]].mean(1)
+rep["E2 vote nbsvm+lgbm+word"] = rep[["nbsvm", "lightgbm_tuned", "word_nbsvm"]].mean(1)
+MEM4 = ["nbsvm", "lightgbm_tuned", "word_nbsvm", "style"]; rep["E3 stack all four"] = np.nan; w3 = []
+for (r, k), part in rep.groupby(["repeat", "fold"]):
+    train = rep[(rep.repeat == r) & (rep.fold != k)]
+    meta = LogisticRegression().fit(logit(train[MEM4]), train.y); w3.append(meta.coef_[0])
+    rep.loc[part.index, "E3 stack all four"] = meta.predict_proba(logit(part[MEM4]))[:, 1]
+print("E3 mean meta-learner weights:", dict(zip(MEM4, np.mean(w3, 0).round(2))))
+
+C10 = ["nbsvm", "lightgbm_tuned", "word_nbsvm", "style", "E1 vote nbsvm+lgbm", "E2 vote nbsvm+lgbm+word", "E3 stack all four"]
+pf10 = {c: pd.DataFrame([{"accuracy": ((p[c] >= 0.5) == p.y).mean(), "macro_F1": np.nan, "ROC_AUC": roc_auc_score(p.y, p[c]),
+                          **{f"acc_{d}": ((q[c] >= 0.5) == q.y).mean() for d, q in p.groupby("domain")},
+                          "n_train": len(dev) - len(p), "n_test": len(p)} for _, p in rep.groupby(["repeat", "fold"])]) for c in C10}
+res10 = compare(pf10, reference="nbsvm").drop(columns="macro_F1")
+tested = ["lightgbm_tuned", "E1 vote nbsvm+lgbm", "E2 vote nbsvm+lgbm+word", "E3 stack all four"]
+res10["p_holm"] = np.nan; res10.loc[tested, "p_holm"] = holm(res10.loc[tested, "p_corrected"])
+res10["folds with gain"] = [np.nan if c == "nbsvm" else int((pf10[c].accuracy.values > pf10["nbsvm"].accuracy.values).sum()) for c in res10.index]
+res10.sort_values("accuracy", ascending=False).round(4)
+
+# %%
+# head-to-head: does the word member matter (E2 vs E1), and does stacking beat plain voting (E3 vs E2)?
+h2h = []
+for a, b in [("E2 vote nbsvm+lgbm+word", "E1 vote nbsvm+lgbm"), ("E3 stack all four", "E2 vote nbsvm+lgbm+word")]:
+    t, p = corrected_ttest(pf10[a].accuracy, pf10[b].accuracy, len(dev) * 0.8, len(dev) * 0.2)
+    h2h.append({"comparison": f"{a}  vs  {b}", "diff": pf10[a].accuracy.mean() - pf10[b].accuracy.mean(),
+                "folds a > b": int((pf10[a].accuracy.values > pf10[b].accuracy.values).sum()), "p_corrected": p})
+pd.DataFrame(h2h).set_index("comparison").round(4)
+
+# %%
+fig, ax = plt.subplots(1, 2, figsize=(17, 5.5))
+o10 = res10.sort_values("accuracy", ascending=False).index
+sns.boxplot(data=pd.concat([d.assign(model=k) for k, d in pf10.items()]), y="model", x="accuracy", order=o10, ax=ax[0], color="tab:cyan")
+ax[0].axvline(pf10["nbsvm"].accuracy.mean(), color="red", ls="--", label="NB-SVM mean"); ax[0].legend(); ax[0].set_title("10 x 5-fold grouped CV (50 folds), fresh seeds")
+g10 = pd.DataFrame({c: pf10[c].accuracy.values - pf10["nbsvm"].accuracy.values for c in tested})
+sns.stripplot(data=g10, orient="h", ax=ax[1], alpha=0.6); sns.pointplot(data=g10, orient="h", ax=ax[1], color="black", linestyle="none", errorbar=("ci", 95))
+ax[1].axvline(0, color="red", ls="--"); ax[1].set_title("Per-fold accuracy gain over NB-SVM (dots) with mean and 95% CI")
+savefig("ensembles_10x5")
+
+# %% [markdown]
+# **Observation (10 × 5-fold test, 50 fold scores, fresh seeds).**
+# * **The three-member vote is significantly better than NB-SVM alone:** **87.95% vs 86.91% (+1.04 points)**, better in **47 of 50 folds**, Holm-adjusted corrected p = **0.012**. ROC-AUC 0.948 → 0.954. The gain shows in every domain: news +0.7, social media **+2.0**, Wikipedia +0.4.
+# * The four-member stack is equally good (87.93%, p_holm = 0.008, best ROC-AUC 0.956). Head to head it ties the vote (−0.02 points, p = 0.90). The meta-learner spreads its weight over all four members (0.29 / 0.39 / 0.20 / 0.21) but gains nothing over a plain average.
+# * The two-member vote E1 (+0.71, 43/50 folds) just misses significance (p_holm = 0.065). Adding the word member gives a further +0.33 (39/50 folds, p = 0.10). It is **diversity**: the word model is 4.7 points weaker on its own, yet it helps most on social media, the hardest domain.
+# * Tuned LightGBM alone **ties** NB-SVM (86.89% vs 86.91%, 23/50 folds, p = 0.94), so the gain comes from **combining** models, not from boosting itself.
+#
+# **Why this result can be trusted.** The 10-repeat protocol was chosen because the 5 × 2 test was inconclusive. The ensembles were then **fixed before the test ran** and scored on **new seeds** (200–209). The corrected t-test accounts for overlapping training sets. All four comparisons are Holm-adjusted. The development data is shared with the earlier steps, so the locked test set in NB06 is the final, independent check.
+#
+# ## ✅ Final model decision
+# **Main model: E2, a soft-voting hybrid ensemble.** It averages the probabilities of:
+# 1. **character NB-SVM**: binarised char 2–5-grams, α 0.5, C 0.1 (*not in the lectures*);
+# 2. **word NB-SVM**: binarised Sinhala-aware word 1–2-grams, α 1.0, C 0.5 (*not in the lectures*);
+# 3. **tuned LightGBM** on char 2–5-grams (sequential boosting).
+#
+# | Why E2 | Evidence |
+# |---|---|
+# | significantly more accurate than the best single model | +1.04 points, 47/50 folds, p_holm = 0.012 |
+# | simplest ensemble that passes the test | stacking ties it (p = 0.90) but adds a learned layer; E1 does not pass |
+# | each member contributes something different | char patterns, word choice, non-linear n-gram combinations |
+# | stays explainable | both NB-SVM members are linear: exact per-n-gram and per-word contributions. LightGBM is explained with SHAP (NB07) |
+#
+# **Compared with the gate:** the single style rule reaches 63.3%, so the chosen model is **+24.6 points** better.
+#
+# **Carried to NB06 (locked test set):** E2 as the main model; NB-SVM alone, tuned LightGBM, logistic regression and the single rule as references.
+#
+# ### NB05 summary
+# | Step | Finding | Decision |
+# |---|---|---|
+# | 1 screening (13 models) | LightGBM 86.7 ≈ logreg 86.3 > XGBoost > SVM > NB-SVM (defaults) > RF ≫ NB, tree, k-NN; gate 63.2 | shortlist logreg, SVM, NB-SVM, LightGBM |
+# | 2 tuning | NB-SVM +3.9 points with binarised features (87.1) | NB-SVM α 0.5, C 0.1 |
+# | 3 fresh 5 × 2 | NB-SVM 86.8 = LightGBM 86.8 > logreg 86.2 | NB-SVM is the single model to beat |
+# | 4 first ensembles | bagging −0.2; voting/stacking +0.8 to +1.0, not significant | inconclusive |
+# | 5 fairer ensembles, 10 × 5 test | tuned LightGBM + Sinhala word member: vote +1.04, p_holm = 0.012 | **E2 soft vote = final model** |

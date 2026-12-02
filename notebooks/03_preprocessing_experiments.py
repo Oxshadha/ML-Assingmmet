@@ -12,7 +12,7 @@
 # ### Protocol (same for every experiment)
 # * **Development data** = official train + validation (7,644 texts). The official **test set (1,350) stays locked**.
 # * **Stratified, source-grouped 5-fold CV × 2 repeats** = 10 paired scores per option. Every human text and its AI twin stay in the same fold (NB01).
-# * Two **probe models** with different inductive biases, on the same features (word 1–2-grams + character 2–5-grams, TF-IDF):
+# * Two **probe models** with different inductive biases, on the same features (word 1–2-grams + character 2–5-grams, TF-IDF). Words are split with a **Sinhala-aware tokeniser** (`WORD_TOKEN`; scikit-learn's default cuts Sinhala words at vowel signs, see NB04). This notebook was re-run after that fix: every option rose by 1.0–1.6 points, and **no ranking or decision changed**:
 #   * logistic regression (probabilistic)
 #   * linear SVM (margin-based)
 # * Metrics: **accuracy** (balanced data, so fair), macro-F1, ROC-AUC, and **accuracy per domain**.
@@ -39,7 +39,7 @@ from sklearn.svm import LinearSVC
 
 from src.config import FIGURES_DIR, REPORTS_DIR
 from src.download import load_raw
-from src.text import LEVELS, normalise, truncate
+from src.text import LEVELS, normalise, truncate, WORD_TOKEN
 from src.evaluation import grouped_cv, compare
 
 sns.set_theme(style="whitegrid", context="notebook")
@@ -53,7 +53,7 @@ y, groups, domains = dev.label.values, (dev.domain + "|" + dev.source_id).values
 print(f"development texts: {len(dev):,} | groups (human/AI pairs): {len(set(groups)):,} | test texts locked: {(df.split == 'test').sum():,}")
 
 def features():
-    return make_union(TfidfVectorizer(analyzer="word", ngram_range=(1, 2), min_df=2, sublinear_tf=True),
+    return make_union(TfidfVectorizer(analyzer="word", token_pattern=WORD_TOKEN, ngram_range=(1, 2), min_df=2, sublinear_tf=True),
                       TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 5), min_df=2, sublinear_tf=True, max_features=150000))
 def probe(kind, level="raw", max_words=None):
     prep = FunctionTransformer(lambda s: s.map(lambda t: truncate(normalise(t, level), max_words)))
@@ -93,13 +93,13 @@ plot(res1, "E1: normalisation level", "E1_normalisation")
 
 # %% [markdown]
 # **Observation (E1).**
-# * **Removing artefacts** (bylines, URLs, hashtags, @mentions, emojis, "**") **costs nothing**: −0.05 points (LogReg) and −0.2 points (SVM), not significant (p ≥ 0.12). The model was not relying on these copy/paste traces, so we gain robustness for free.
-# * **Removing the invisible joiners** costs 2.4 points overall (p < 0.001), but the per-domain columns tell a split story:
-#   * news **+0.6** and Wikipedia **+1.2** points (slightly *better*)
-#   * **social media −9 points** (83.4% → 74.3%)
+# * **Removing artefacts** (bylines, URLs, hashtags, @mentions, emojis, "**") **costs nothing**: −0.04 points (LogReg) and −0.1 points (SVM), not significant (p ≥ 0.45). The model was not relying on these copy/paste traces, so we gain robustness for free.
+# * **Removing the invisible joiners** costs 2.2 points overall (p ≤ 0.001), but the per-domain columns tell a split story:
+#   * news **+0.7 to +1.1** and Wikipedia **+0.4 to +0.5** points (slightly *better*)
+#   * **social media −7.4 to −8.1 points** (84.1% → 76.1–76.7%)
 #
 #   In social media, where there is no punctuation at all, the **keyboard-encoding habit is a large part of the signal**.
-# * **Removing all punctuation** costs 2.8–3.0 points, mostly in news (−4.7) and Wikipedia (−2.8). Punctuation and sentence rhythm are genuine style signals there (NB02 step 3).
+# * **Removing all punctuation** costs 2.5–2.6 points, mostly in news (−3.8 to −4.2) and Wikipedia (−3.1 to −3.2). Punctuation and sentence rhythm are genuine style signals there (NB02 step 3).
 # * "tidy" adds nothing beyond "no_joiners".
 #
 # **Check before deciding:** is the joiner difference really concentrated in social media?
@@ -113,10 +113,10 @@ zw.columns = [f"% of {c} texts with a joiner" for c in zw.columns]; zw
 #
 # ## ✅ Decision E1: normalisation level = `no_joiners`
 # Remove copy/paste artefacts **and** invisible joiners.
-# * It costs nothing for artefacts and slightly **improves** news (+0.6) and Wikipedia (+1.2).
-# * The social-media accuracy drops from 83% to **74%, and 74% is the honest figure**: the 83% was inflated by the artefact.
+# * It costs nothing for artefacts and slightly **improves** news (+0.7 to +1.1) and Wikipedia (+0.4 to +0.5).
+# * The social-media accuracy drops from 84% to **76–77%, and that is the honest figure**: the 84% was inflated by the artefact.
 # * The pre-set rule ("accept a robust option only if it costs ≤ 1 point") is **explicitly overridden here, on evidence**. That rule exists to prevent shortcuts, and this one is a proven artefact (0.0% vs 65.6%).
-# * Removing *all* punctuation (`no_punct`) is rejected: it removes genuine style signal in news and Wikipedia (−3 to −5 points). For pasted social-media posts with punctuation, the app will warn that social media is the hardest domain.
+# * Removing *all* punctuation (`no_punct`) is rejected: it removes genuine style signal in news and Wikipedia (−3 to −4 points). For pasted social-media posts with punctuation, the app will warn that social media is the hardest domain.
 
 # %% [markdown]
 # ## E2 · Truncating long texts
@@ -132,14 +132,14 @@ plot(res2, "E2: truncation (normalisation = no_joiners)", "E2_truncation")
 
 # %% [markdown]
 # **Observation (E2).**
-# * **Truncating to 500 words costs nothing measurable**: −0.15 (LogReg) and −0.18 (SVM) points, p ≥ 0.28.
-# * Below that, accuracy falls steadily: 300 words −0.3 to −0.5 (borderline), **150 words −1.5 (p < 0.001)**, **75 words −3.7**.
+# * **Truncating to 500 words costs nothing measurable**: −0.05 (LogReg) and −0.15 (SVM) points, p ≥ 0.41.
+# * Below that, accuracy falls steadily: 300 words −0.5 to −0.6 (borderline, p ≈ 0.08), **150 words −1.1 to −1.3 (p ≤ 0.012)**, **75 words −3.3 to −3.4**.
 # * **More text = more evidence of style.** Wikipedia (long texts) suffers most from short limits; social media (already short) barely changes.
 #
 # ## ✅ Decision E2: truncate every text to its first 500 words
-# * It costs nothing (p ≥ 0.28).
+# * It costs nothing (p ≥ 0.41).
 # * It removes the extreme-length human Wikipedia articles that carried topic artefacts (NB02), speeds up training, and matches what the app will receive.
-# * **Practical consequence for the app:** a 75-word excerpt is detected about 4 points less accurately than a full text. The app will **warn that very short texts are less reliable**.
+# * **Practical consequence for the app:** a 75-word excerpt is detected about 3 points less accurately than a full text. The app will **warn that very short texts are less reliable**.
 
 # %% [markdown]
 # ## E3 · Removing DeepSeek "near-copies" from training
@@ -174,8 +174,8 @@ tab3.round(4)
 # %% [markdown]
 # **Observation (E3).**
 # * There are 83 AI near-copies (≥ 0.8 overlap) and 222 with ≥ 0.6 among 7,644 development texts.
-# * Dropping the ≥ 0.8 near-copies, or their whole pairs, makes **no difference**: +0.07 / 0.00 points, p ≥ 0.72.
-# * Dropping at ≥ 0.6 slightly **hurts** (−0.4 to −0.5 points, p ≈ 0.06), because it throws away useful moderate paraphrases.
+# * Dropping the ≥ 0.8 near-copies, or their whole pairs, makes **no difference**: −0.1 to +0.03 points, p ≥ 0.63.
+# * Dropping at ≥ 0.6 slightly **hurts** (−0.3 points, not significant, p ≥ 0.26), because it throws away useful moderate paraphrases.
 # * The near-copies are too few to confuse the model.
 #
 # ## ✅ Decision E3: keep all texts for training
@@ -185,10 +185,10 @@ tab3.round(4)
 # ## Summary of Notebook 03
 # | Exp | Result | Decision |
 # |---|---|---|
-# | E1 normalisation | artefact removal is free; joiners split by domain (news/Wikipedia +0.6/+1.2, social −9); social-media human posts have **0.0%** joiners vs 65.6% AI, a collection artefact; removing all punctuation costs 3–5 points in news/Wikipedia | **`no_joiners`**: remove artefacts + invisible joiners. Honest social-media accuracy ≈ 74% |
-# | E2 truncation | 500 words costs nothing (p ≥ 0.28); 150 −1.5 and 75 −3.7 points | **first 500 words**; the app warns on very short texts |
-# | E3 near-copies | no effect (p ≥ 0.72); stricter filtering hurts | **keep all** training texts; report near-copies separately |
+# | E1 normalisation | artefact removal is free; joiners split by domain (news/Wikipedia +0.4 to +1.1, social −7 to −8); social-media human posts have **0.0%** joiners vs 65.6% AI, a collection artefact; removing all punctuation costs 3–4 points in news/Wikipedia | **`no_joiners`**: remove artefacts + invisible joiners. Honest social-media accuracy ≈ 76% |
+# | E2 truncation | 500 words costs nothing (p ≥ 0.41); 150 −1.2 and 75 −3.3 points | **first 500 words**; the app warns on very short texts |
+# | E3 near-copies | no effect (p ≥ 0.63); stricter filtering slightly hurts | **keep all** training texts; report near-copies separately |
 #
-# **Pipeline so far:** `remove artefacts → remove invisible joiners → first 500 words`. Development CV accuracy is about **85%** (LogReg 84.8%, SVM 85.2%), ROC-AUC about 0.93.
+# **Pipeline so far:** `remove artefacts → remove invisible joiners → first 500 words`. Development CV accuracy is about **86%** (LogReg 86.0%, SVM 86.4%), ROC-AUC about 0.94.
 #
 # **Next → Notebook 04:** how to *represent* the text as numbers: n-gram types, encoding and weighting (counts, binary, TF-IDF, sublinear), normalisation and scaling, vocabulary size, and whether hand-crafted style features (sentence rhythm, spelling) add anything.

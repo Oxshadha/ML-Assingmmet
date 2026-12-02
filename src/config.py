@@ -16,3 +16,6 @@ RANDOM_STATE = 42
 NORMALISATION = "no_joiners"   # E1: remove copy/paste artefacts + invisible joiners (joiner = social-media collection artefact)
 MAX_WORDS = 500                # E2: truncation to 500 words costs nothing (p >= 0.28)
 # E3: near-copy AI texts are kept for training (no effect, p >= 0.72)
+
+# ---- Text representation decisions (notebook 04) ----
+TFIDF_PARAMS = dict(analyzer="char", ngram_range=(2, 5), sublinear_tf=True, norm="l2", min_df=2, max_features=75000)

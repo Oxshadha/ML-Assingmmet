@@ -7,6 +7,9 @@ L2, 75k features). Families:
   new (not in lectures): NB-SVM (Wang & Manning 2012): naive-Bayes log-count-ratio feature weighting + a linear
                      classifier
   ensembles        : Random Forest, XGBoost, LightGBM (boosting on sparse n-grams), soft voting, stacking
+
+FINAL MODEL (selected in notebook 05, 10 x 5-fold grouped CV, +1.04 points over NB-SVM, p_holm = 0.012):
+  soft vote of char NB-SVM + word NB-SVM + tuned LightGBM  -> make_final()
 """
 from __future__ import annotations
 
@@ -26,6 +29,7 @@ from sklearn.svm import LinearSVC
 from sklearn.tree import DecisionTreeClassifier
 
 from src.config import RANDOM_STATE, TFIDF_PARAMS
+from src.text import WORD_TOKEN
 from src.style import StyleFeatures
 
 
@@ -33,7 +37,15 @@ def tfidf(**override):
     return TfidfVectorizer(**{**TFIDF_PARAMS, **override})
 
 
-class NBSVM(BaseEstimator, ClassifierMixin):
+def word_tfidf(**override):
+    """Sinhala-aware word 1-2-grams (see WORD_TOKEN: the default scikit-learn pattern breaks Sinhala words)."""
+    return TfidfVectorizer(**{**dict(analyzer="word", token_pattern=WORD_TOKEN, ngram_range=(1, 2), min_df=2, sublinear_tf=True), **override})
+
+
+LGB_TUNED = dict(n_estimators=1200, learning_rate=0.045, num_leaves=23, colsample_bytree=0.10, min_child_samples=11, reg_lambda=0.026)
+
+
+class NBSVM(ClassifierMixin, BaseEstimator):
     """Naive-Bayes-weighted linear classifier (Wang & Manning, 2012).
 
     r = log( (p + alpha) / ||p + alpha||_1 ) - log( (q + alpha) / ||q + alpha||_1 ),
@@ -66,7 +78,7 @@ class NBSVM(BaseEstimator, ClassifierMixin):
         return self.classes_[self.predict_proba(X).argmax(1)]
 
 
-class SingleRule(BaseEstimator, ClassifierMixin):
+class SingleRule(ClassifierMixin, BaseEstimator):
     """The 'strongest simple method' baseline: one style feature and one threshold.
 
     On the training data it tries every style feature (both directions) and every candidate
@@ -130,6 +142,14 @@ def make(name: str, **p):
         return make_pipeline(tfidf(), LGBMClassifier(n_estimators=p.get("n_estimators", 600), learning_rate=p.get("learning_rate", 0.05),
                                                      num_leaves=p.get("num_leaves", 31), colsample_bytree=0.3, subsample=0.8, subsample_freq=1,
                                                      n_jobs=-1, random_state=RANDOM_STATE, verbose=-1))
+    if name == "nbsvm_char":     # tuned in notebook 05
+        return make_pipeline(tfidf(), NBSVM(alpha=0.5, C=0.1, binarize=True))
+    if name == "nbsvm_word":     # tuned in notebook 05
+        return make_pipeline(word_tfidf(), NBSVM(alpha=1.0, C=0.5, binarize=True))
+    if name == "lightgbm_tuned":  # tuned in notebook 05 (Optuna trial 12)
+        from lightgbm import LGBMClassifier
+        return make_pipeline(tfidf(), LGBMClassifier(**LGB_TUNED, subsample=0.8, subsample_freq=1, n_jobs=-1,
+                                                     random_state=RANDOM_STATE, verbose=-1))
     raise ValueError(name)
 
 
@@ -141,3 +161,11 @@ def make_voting(members: list[str]):
 def make_stacking(members: list[str]):
     return StackingClassifier([(m, make(m)) for m in members], final_estimator=LogisticRegression(max_iter=2000),
                               stack_method="predict_proba", cv=5)
+
+
+FINAL_MEMBERS = ["nbsvm_char", "nbsvm_word", "lightgbm_tuned"]
+
+
+def make_final():
+    """The selected model: unweighted soft vote (mean probability) of the three members."""
+    return VotingClassifier([(m, make(m)) for m in FINAL_MEMBERS], voting="soft")

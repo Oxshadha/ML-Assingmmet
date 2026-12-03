@@ -4,6 +4,7 @@ Run:  streamlit run app/streamlit_app.py
 """
 from __future__ import annotations
 
+import base64
 import html
 import json
 import math
@@ -27,9 +28,10 @@ LINE, CARD = "#e2e1dc", "#fbfbfa"
 GREYS = ["#161616", "#55544f", "#8c8b85", "#b5b4ae", "#d3d2cc"]       # sequential ink ramp, dark -> light
 AI_RGB, HU_RGB = "200,72,20", "24,108,190"                              # diverging pair, used only for word highlights
 FONT = "Inter, 'Noto Sans Sinhala', 'Iskoola Pota', 'Sinhala MN', system-ui, sans-serif"
-HATCH = dict(shape="/", fgcolor="#a9a8a2", bgcolor="#e8e7e2", size=9, solidity=0.32)
+HATCH = dict(shape="/", fgcolor="#8f8e88", bgcolor="#d6d5cf", size=9, solidity=0.36)
 
-st.set_page_config(page_title="Sinhala AI-Text Detector", layout="wide")
+st.set_page_config(page_title="Heli · Sinhala AI-Text Detector", page_icon=str(ROOT / "app" / "assets" / "favicon.png"), layout="wide")
+LOGO = base64.b64encode((ROOT / "app" / "assets" / "logo_circle.png").read_bytes()).decode()
 
 CSS = """
 <style>
@@ -43,10 +45,9 @@ h1, h2, h3, h4 { color: #161616; letter-spacing: -0.02em; }
 /* top bar */
 .topbar { display:flex; align-items:center; justify-content:space-between; height:64px; }
 .brand { display:flex; align-items:center; gap:14px; }
-.brand-mark { width:52px; height:52px; border-radius:15px; background:#161616; color:#fff; display:flex; align-items:center; justify-content:center;
-              font-family:'Noto Sans Sinhala', sans-serif; font-size:26px; font-weight:600; }
+.brand-mark { width:58px; height:58px; border-radius:50%; display:block; box-shadow:0 2px 8px rgba(0,0,0,.18); }
 .brand-name { font-size:21px; font-weight:700; letter-spacing:-0.02em; line-height:1.15; }
-.brand-sub { font-size:14px; color:#6b6a65; }
+.brand-sub { font-size:14px; color:#6b6a65; font-weight:400; letter-spacing:0; }
 .pill-info { background:#fbfbfa; border-radius:999px; padding:10px 18px; font-size:14px; color:#161616; display:inline-flex; align-items:center; gap:8px; }
 .dot { width:10px; height:10px; border-radius:50%; background:#161616; box-shadow: 0 0 0 3px #d6d5cf; display:inline-block; margin-right:4px; }
 
@@ -261,9 +262,9 @@ def svg_gauge(value: float, dark: bool = True, size: int = 400, sub: str = "", b
 s = summary()
 st.markdown(f"""
 <div class="topbar">
-  <div class="brand"><div class="brand-mark">ස</div>
-    <div><div class="brand-name">Sinhala AI-Text Detector</div><div class="brand-sub">Human or AI? &middot; SAID-HAT &middot; classical ML</div></div></div>
-  <div class="pill-info"><span class="dot"></span><b>{fmt_pct(s['test']['accuracy'])}</b> test accuracy &middot; model {s['git_commit']}</div>
+  <div class="brand"><img class="brand-mark" src="data:image/png;base64,{LOGO}" alt="Heli logo"/>
+    <div class="brand-name">Heli<div class="brand-sub">Sinhala AI-Text Detector</div></div></div>
+  <div class="pill-info"><span class="dot"></span><b>{fmt_pct(s['test']['accuracy'])}</b> accuracy on 1,350 unseen test texts</div>
 </div>""", unsafe_allow_html=True)
 
 
@@ -427,8 +428,8 @@ def dashboard_tab():
                      "logistic regression": "logistic reg."}
             last = len(names) - 1
             fig = go.Figure(go.Bar(x=[short.get(n, n) for n in names], y=[100 * (a - .5) for a in acc], base=50, width=.46, hovertext=hover, hoverinfo="text",
-                                   marker=dict(color=[INK if i == last else "#e8e7e2" for i in range(len(names))],
-                                               pattern=dict(shape=["" if i == last else "/" for i in range(len(names))], fgcolor="#a9a8a2", bgcolor="#e8e7e2", size=9, solidity=.32)),
+                                   marker=dict(color=[INK if i == last else "#d6d5cf" for i in range(len(names))],
+                                               pattern=dict(shape=["" if i == last else "/" for i in range(len(names))], fgcolor="#8f8e88", bgcolor="#d6d5cf", size=9, solidity=.36)),
                                    text=[fmt_pct(a) for a in acc], textposition="outside", textfont=dict(color=INK, size=13)))
             mean = sum(acc) / len(acc)
             fig.add_hline(y=100 * mean, line=dict(color=INK3, dash="dash", width=1.2),
@@ -494,10 +495,13 @@ def sec_models():
         with st.container():
             card("Screening of 13 models", "5×2 source-grouped CV, before tuning")
             fig = go.Figure()
-            for lec, name in [(True, "lecture model (comparison)"), (False, "other model")]:
-                d = sc[sc["lecture model"] == lec]
-                fig.add_trace(go.Bar(x=100 * d.accuracy, y=d.model, orientation="h", name=name,
-                                     marker=dict(color="#efeeea", pattern=HATCH) if lec else dict(color=INK),
+            base = sc.model.isin(["style features + LR", "single style rule", "majority class"])
+            groups = [("lecture model (comparison)", sc["lecture model"], dict(color="#d6d5cf", pattern=HATCH)),
+                      ("NB-SVM (main model, not in lectures)", ~sc["lecture model"] & ~base, dict(color=INK)),
+                      ("simple baseline", base, dict(color="#8c8b85"))]
+            for name, mask, marker in groups:
+                d = sc[mask]
+                fig.add_trace(go.Bar(x=100 * d.accuracy, y=d.model, orientation="h", name=name, marker=marker,
                                      error_x=dict(array=100 * d["accuracy sd"], color=INK3, thickness=1.2),
                                      hovertemplate="%{y}: %{x:.2f}%<extra></extra>"))
             fig.update_yaxes(categoryorder="array", categoryarray=sc.model.tolist()[::-1], tickfont=dict(color=INK))
@@ -510,7 +514,7 @@ def sec_models():
             fig = go.Figure()
             for i, col in enumerate(cols):
                 last = i == len(cols) - 1
-                c = INK if last else "#8c8b85"
+                c = INK if last else "#6b6a65"
                 fig.add_trace(go.Box(x=100 * f[col], name=col.replace("final ensemble (vote of 3)", "final ensemble").replace("vote char NB-SVM + LightGBM", "vote of 2"),
                                      marker=dict(color=c, size=5), line=dict(color=c, width=1.5), fillcolor="rgba(22,22,22,.10)" if last else "rgba(140,139,133,.12)",
                                      boxpoints="all", jitter=.5, pointpos=0, hovertemplate="%{x:.2f}%<extra></extra>"))
@@ -525,7 +529,7 @@ def sec_models():
                     f'<td><b>folds better</b></td><td><b>p, corrected t (unadjusted)</b></td></tr>{rows}</table>'
                     '<div class="note" style="margin-top:12px"><b>Main model, not from the lectures:</b> NB-SVM (Wang &amp; Manning, 2012), tuned with Optuna; '
                     'best single model. <b>Final model:</b> soft vote of char NB-SVM + word NB-SVM + tuned LightGBM: +1.0 point, better in 47 of 50 folds, '
-                    'Holm-adjusted p = 0.012 (notebook 05). The design was fixed before this test ran. Lecture models are the comparisons.</div>',
+                    'Holm-adjusted p = 0.012 (notebook 05). The design was fixed before this test ran. Lecture models (LightGBM, XGBoost, random forest, decision tree, logistic regression, linear SVM, k-NN, naive Bayes) are the comparisons.</div>',
                     unsafe_allow_html=True)
 
 
@@ -536,8 +540,8 @@ def sec_test():
         with st.container():
             card("ROC curves", "test set; area in brackets")
             roc = table("test_roc.csv"); fig = go.Figure()
-            styles = {"final ensemble": (INK, 3, "solid"), "char NB-SVM": ("#8c8b85", 2, "solid"), "tuned LightGBM": ("#8c8b85", 2, "dot"),
-                      "logistic regression": ("#b5b4ae", 2, "dash"), "single style rule": ("#b5b4ae", 2, "dashdot")}
+            styles = {"final ensemble": (INK, 3.2, "solid"), "char NB-SVM": ("#5f5e59", 2.4, "solid"), "tuned LightGBM": ("#5f5e59", 2.6, "dot"),
+                      "logistic regression": ("#8c8b85", 2.4, "dash"), "single style rule": ("#8c8b85", 2.4, "dashdot")}
             for n, (c, w, d) in styles.items():
                 gg = roc[roc.model == n]
                 fig.add_trace(go.Scatter(x=gg.fpr, y=gg.tpr, name=f"{n} ({tm.loc[n, 'roc_auc']:.3f})", line=dict(color=c, width=w, dash=d)))
@@ -548,8 +552,8 @@ def sec_test():
         with st.container():
             card("Calibration", "does 80% mean 80%?")
             cb = table("test_calibration.csv"); fig = go.Figure()
-            fig.add_trace(go.Scatter(x=[0, 1], y=[0, 1], name="perfect", line=dict(color=INK3, dash="dot", width=1.2)))
-            for v, (c, d) in {"before calibration": ("#a5a49e", "dash"), "after Platt scaling": (INK, "solid")}.items():
+            fig.add_trace(go.Scatter(x=[0, 1], y=[0, 1], name="perfect", line=dict(color="#8c8b85", dash="dot", width=1.6)))
+            for v, (c, d) in {"before calibration": ("#77766f", "dash"), "after Platt scaling": (INK, "solid")}.items():
                 gg = cb[cb.version == v]
                 fig.add_trace(go.Scatter(x=gg["mean predicted"], y=gg["observed AI share"], name=v, mode="lines+markers",
                                          marker=dict(size=9, color=c, line=dict(color=CARD, width=2)), line=dict(color=c, dash=d, width=2.5)))
@@ -564,15 +568,15 @@ def sec_test():
                 best = gg.accuracy.idxmax()
                 x = gg.value.str.replace("_", " ").str.replace("mode a", "from title").str.replace("mode b", "paraphrase")
                 fig = go.Figure(go.Bar(x=x, y=100 * gg.accuracy, width=.55, customdata=gg.texts,
-                                       marker=dict(color=[INK if i == best else "#e8e7e2" for i in gg.index],
-                                                   pattern=dict(shape=["" if i == best else "/" for i in gg.index], fgcolor="#a9a8a2", bgcolor="#e8e7e2", size=8, solidity=.32)),
+                                       marker=dict(color=[INK if i == best else "#d6d5cf" for i in gg.index],
+                                                   pattern=dict(shape=["" if i == best else "/" for i in gg.index], fgcolor="#8f8e88", bgcolor="#d6d5cf", size=8, solidity=.36)),
                                        text=[f"{100 * v:.0f}" for v in gg.accuracy], textposition="outside", textfont=dict(color=INK),
                                        hovertemplate="%{x}: %{y:.1f}% of %{customdata} texts<extra></extra>"))
                 show(fig_style(fig, h=280, barcornerradius=9, yaxis=dict(range=[0, 115], showticklabels=False), xaxis=dict(tickangle=0)))
     with st.container():
         card("Confident answers are very accurate", "share of texts above a confidence level, and accuracy on them")
         cf = table("test_confidence.csv")
-        fig = go.Figure([go.Bar(name="share of texts", x=cf.band, y=100 * cf["share of texts"], marker=dict(color="#efeeea", pattern=HATCH), width=.3),
+        fig = go.Figure([go.Bar(name="share of texts", x=cf.band, y=100 * cf["share of texts"], marker=dict(color="#d6d5cf", pattern=HATCH), width=.3),
                          go.Bar(name="accuracy on them", x=cf.band, y=100 * cf.accuracy, marker_color=INK, width=.3)])
         show(fig_style(fig, h=300, legend=True, barmode="group", yaxis=dict(range=[0, 105], ticksuffix="%")))
         st.markdown('<div class="note">On the test set the ensemble and NB-SVM have equal accuracy (difference −0.15 points, 95% CI −1.3 to +1.0) and the '
@@ -589,7 +593,7 @@ def sec_robust():
             with st.container():
                 card(title, sub)
                 x = gg["held out"].str.replace("_", " ")
-                fig = go.Figure([go.Bar(name="seen in training", x=x, y=100 * gg["in-distribution reference"], marker=dict(color="#efeeea", pattern=HATCH), width=.3),
+                fig = go.Figure([go.Bar(name="seen in training", x=x, y=100 * gg["in-distribution reference"], marker=dict(color="#d6d5cf", pattern=HATCH), width=.3),
                                  go.Bar(name="left out of training", x=x, y=100 * gg[ycol], marker_color=INK, width=.3)])
                 if test == "unseen domain":
                     fig.add_hline(y=50, line=dict(color=INK3, dash="dot"), annotation=dict(text="chance", font=dict(color=INK2)))
@@ -599,7 +603,7 @@ def sec_robust():
         with st.container():
             card("Same long texts, cut short", "644 test texts of 101–500 words")
             tr = table("robustness_truncation.csv"); fig = go.Figure()
-            for col, c, d in [("accuracy", INK, "solid"), ("AI caught", "#8c8b85", "dash"), ("humans falsely accused", "#8c8b85", "dot")]:
+            for col, c, d in [("accuracy", INK, "solid"), ("AI caught", "#5f5e59", "dash"), ("humans falsely accused", "#5f5e59", "dot")]:
                 fig.add_trace(go.Scatter(x=tr["first N words"], y=100 * tr[col], name=col, mode="lines+markers", line=dict(color=c, dash=d, width=2.5),
                                          marker=dict(size=9, color=c, line=dict(color=CARD, width=2))))
             show(fig_style(fig, h=330, legend=True, xaxis=dict(type="category", title="words kept"), yaxis=dict(range=[0, 100], ticksuffix="%")))
@@ -607,7 +611,7 @@ def sec_robust():
         with st.container():
             card("Spelling attack", "changing 2–3 spellings per text")
             sp = table("robustness_spelling.csv")
-            fig = go.Figure([go.Bar(name="before", x=sp.measured, y=100 * sp["rate before"], marker=dict(color="#efeeea", pattern=HATCH), width=.3),
+            fig = go.Figure([go.Bar(name="before", x=sp.measured, y=100 * sp["rate before"], marker=dict(color="#d6d5cf", pattern=HATCH), width=.3),
                              go.Bar(name="after", x=sp.measured, y=100 * sp["rate after"], marker_color=INK, width=.3)])
             show(fig_style(fig, h=330, legend=True, barmode="group", yaxis=dict(range=[0, 100], ticksuffix="%")))
     with st.container():
@@ -627,7 +631,7 @@ def sec_xai():
             with st.container():
                 card(f"Most influential evidence for {side}", "weight × texts containing it")
                 fig = go.Figure(go.Bar(x=d.impact.abs(), y=d.pattern.str.replace(" ", "␣"), orientation="h", width=.6,
-                                       marker=dict(color=INK) if side == "AI" else dict(color="#efeeea", pattern=HATCH),
+                                       marker=dict(color=INK) if side == "AI" else dict(color="#d6d5cf", pattern=HATCH),
                                        customdata=d[["weight", "texts"]],
                                        hovertemplate="%{y}<br>weight %{customdata[0]:+.2f} log-odds<br>in %{customdata[1]} texts<extra></extra>"))
                 show(fig_style(fig, h=470, barcornerradius=8, yaxis=dict(tickfont=dict(size=14, color=INK, family=FONT))))
@@ -637,7 +641,7 @@ def sec_xai():
             card("Are the explanations faithful?", "drop in confidence after deleting words, 200 test texts")
             dl = table("xai_deletion.csv")
             fig = go.Figure([go.Bar(name=kind, x=gg.k.astype(str) + " words", y=100 * gg["drop"], width=.3,
-                                    marker=dict(color=INK) if kind.startswith("expl") else dict(color="#efeeea", pattern=HATCH))
+                                    marker=dict(color=INK) if kind.startswith("expl") else dict(color="#d6d5cf", pattern=HATCH))
                              for kind, gg in dl.groupby("kind")])
             show(fig_style(fig, h=320, legend=True, barmode="group", yaxis=dict(title="points")))
     with c2:
@@ -657,7 +661,7 @@ def sec_data():
         with st.container():
             card("SAID-HAT", "8,994 texts: one human text and its AI twin per source")
             gq = d.groupby(["domain", "cls"]).texts.sum().unstack()
-            fig = go.Figure([go.Bar(name="human", x=gq.index.str.replace("_", " "), y=gq["human"], marker=dict(color="#efeeea", pattern=HATCH), width=.3),
+            fig = go.Figure([go.Bar(name="human", x=gq.index.str.replace("_", " "), y=gq["human"], marker=dict(color="#d6d5cf", pattern=HATCH), width=.3),
                              go.Bar(name="AI", x=gq.index.str.replace("_", " "), y=gq["AI"], marker_color=INK, width=.3)])
             show(fig_style(fig, h=330, legend=True, barmode="group"))
     with c2:
@@ -690,7 +694,8 @@ def model_card_tab():
         ("Not for", f"automatic punishment or accusation; texts under {meta['policy']['min_words']} words; languages other than Sinhala"),
         ("Known limitations", "formal human writing can be flagged; near-copy AI paraphrases pass; changing a few spellings can flip results; "
                               "social media is the weakest domain (78%)"),
-        ("Version", f"trained {meta['trained_at']} &middot; commit {meta['git_commit']} &middot; MLflow run {meta['mlflow_run_id'][:8]}"),
+        ("Version", f"trained {meta['trained_at'][:10]} &middot; code version (git commit) {meta['git_commit']} &middot; "
+                    f"MLflow run {meta['mlflow_run_id'][:8]}: these IDs link the deployed model to the exact code and training run"),
         ("API", "<code>POST /predict</code> with <code>{\"text\": \"...\", \"domain\": \"news\"}</code> returns the same result as JSON; docs at <code>/docs</code>"),
     ]
     with st.container():

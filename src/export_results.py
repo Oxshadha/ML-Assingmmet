@@ -25,7 +25,8 @@ SCREEN_NAMES = {"lightgbm": "LightGBM", "logreg": "logistic regression", "xgboos
                 "nbsvm": "NB-SVM (char)", "random_forest": "random forest", "multinomial_nb": "multinomial NB",
                 "complement_nb": "complement NB", "decision_tree": "decision tree", "knn": "k-nearest neighbours",
                 "style_logreg": "style features + LR", "single_rule": "single style rule", "majority": "majority class"}
-LECTURE = {"LightGBM", "logistic regression", "XGBoost", "random forest", "decision tree"}
+LECTURE = {"LightGBM", "logistic regression", "XGBoost", "random forest", "decision tree", "linear SVM", "k-nearest neighbours",
+           "multinomial NB", "complement NB"}   # notebook 05 candidate table: covered (or partly covered) in the lectures
 
 
 def ece(y, p, bins=10):

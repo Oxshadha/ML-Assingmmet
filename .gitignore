@@ -19,3 +19,5 @@ mlflow.db
 data/interim/
 # CV result cache (recomputed by the notebooks)
 reports/cache/
+# Built derived dataset (published on Hugging Face; rebuild with python -m src.publish_dataset)
+data/processed/

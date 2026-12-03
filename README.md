@@ -128,6 +128,13 @@ mlflow ui --backend-store-uri sqlite:///mlflow.db
 
 **SAID-HAT** ([said-sinhala-ai-dataset/said-hat](https://huggingface.co/datasets/said-sinhala-ai-dataset/said-hat), CC BY-SA 4.0): 8,994 Sinhala texts in news, Wikipedia and social media. Each source has one human text and one AI text (written from the title, or paraphrased), from GPT-4o, Gemini 2.5 Pro and DeepSeek-V3. The raw data is not stored in this repository. The 8 example texts in `data/demo/` come from its test split and keep its licence.
 
+**SAID-HAT plus** (derived dataset, CC BY-SA 4.0, card: [data/DATA_CARD.md](data/DATA_CARD.md)) adds the columns this project produced to every text: the exact model input, the 9 hypothesis-tested style features, each AI text's overlap with its human original (near-copy flag), the cross-validation folds, and the final model's test predictions.
+
+```bash
+python -m src.publish_dataset                          # build into data/processed/said_hat_plus/
+python -m src.publish_dataset --publish USER/said-hat-plus   # build and upload (after huggingface-cli login)
+```
+
 ## References
 
 * Wang, S. & Manning, C. D. (2012). *Baselines and Bigrams: Simple, Good Sentiment and Topic Classification.* ACL.

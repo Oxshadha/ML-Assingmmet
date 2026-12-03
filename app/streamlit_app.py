@@ -253,7 +253,7 @@ def dashboard_tab():
         c2.plotly_chart(style(fig, h=380, title="Confident answers are very accurate", barmode="group", yaxis=dict(title="%")), use_container_width=True)
         st.markdown("* **Ensemble vs NB-SVM on the test set:** equal accuracy (difference −0.15 points, 95% CI −1.3 to +1.0), slightly better probabilities (ROC-AUC, log loss). "
                     "The final model was fixed before the test, so it was not switched afterwards.\n"
-                    "* **Weak spots:** social media (77.6%), texts under 50 words, AI paraphrases that copy the human original almost word for word.")
+                    "* **Weak spots:** social media (78%), texts under 50 words, AI paraphrases that copy the human original almost word for word.")
 
     elif sec == "Robustness":
         r = table("robustness_unseen.csv")
@@ -321,7 +321,7 @@ def about_tab():
 | **Test performance** | accuracy {pct(meta['test']['accuracy'])}, ROC-AUC {meta['test']['roc_auc']:.3f}, ECE {meta['test']['ece']:.3f} (locked test split) |
 | **Intended use** | a signal for teachers, editors or moderators **to weigh together with other evidence** |
 | **Not for** | automatic punishment or accusation; texts under {meta['policy']['min_words']} words; languages other than Sinhala |
-| **Known limitations** | formal human writing can be flagged; near-copy AI paraphrases pass; spelling changes can flip results; social media is the weakest domain (77.6%) |
+| **Known limitations** | formal human writing can be flagged; near-copy AI paraphrases pass; spelling changes can flip results; social media is the weakest domain (78%) |
 | **Trained** | {meta['trained_at']} · commit {meta['git_commit']} · MLflow run `{meta['mlflow_run_id'][:8]}` |
 """)
     st.markdown("**API:** `POST /predict` with `{\"text\": \"…\", \"domain\": \"news\"}` returns the same result as JSON (see `/docs`).")

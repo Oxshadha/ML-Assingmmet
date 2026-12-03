@@ -1,0 +1,10 @@
+# Only the app's runtime files go into the image (see Dockerfile)
+*
+!requirements-app.txt
+!src/
+!api/
+!app/
+!models/
+!reports/dashboard/
+!data/demo/
+**/__pycache__

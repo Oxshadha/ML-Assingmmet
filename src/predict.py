@@ -2,7 +2,7 @@
 
 The policy follows the test-set findings of notebook 06:
 * below 50 words no verdict is given (accuracy falls to ~78% and false accusations rise sharply);
-* 50-100 words: a warning; social-media style text: lower reliability (77.6% vs 90-94%);
+* 50-100 words: a warning; social-media style text: lower reliability (78% vs 90-94%);
 * the score is evidence for a person to weigh, never proof.
 """
 from __future__ import annotations
@@ -66,7 +66,7 @@ class Detector:
         if raw_words > MAX_WORDS:
             warnings.append(f"Only the first {MAX_WORDS} words were analysed.")
         if domain == "social_media":
-            warnings.append("Social-media posts are the hardest case (77.6% test accuracy, vs 90-94% for news and Wikipedia).")
+            warnings.append("Social-media posts are the hardest case (78% test accuracy, vs 90-94% for news and Wikipedia).")
         if len({v >= 0.5 for v in members.values()}) > 1:
             warnings.append("The three member models disagree on this text, so treat the result with extra caution.")
         out = {"probability_ai": p, "probability_uncalibrated": p_vote, "verdict": {"ok": band, "too_short": "too short to judge", "not_sinhala": "not Sinhala text"}[status],

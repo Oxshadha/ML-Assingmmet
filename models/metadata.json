@@ -1,0 +1,102 @@
+{
+  "model": "soft vote of char NB-SVM + word NB-SVM + tuned LightGBM",
+  "members": [
+    "nbsvm_char",
+    "nbsvm_word",
+    "lightgbm_tuned"
+  ],
+  "trained_at": "2026-12-03T06:12:29+00:00",
+  "git_commit": "2d0d9e9",
+  "mlflow_run_id": "954600560375440cb4790008ed06b30f",
+  "preprocessing": {
+    "normalisation": "no_joiners",
+    "max_words": 500
+  },
+  "calibration": {
+    "method": "Platt scaling on development out-of-fold scores",
+    "a": 1.3064391284118544,
+    "b": -0.04117642908556421
+  },
+  "policy": {
+    "min_words": 50,
+    "warn_words": 100,
+    "threshold": 0.5
+  },
+  "dev_texts": 7644,
+  "test_texts": 1350,
+  "dev_oof": {
+    "accuracy": 0.8809523809523809,
+    "precision": 0.8752577319587629,
+    "recall": 0.8885400313971743,
+    "f1": 0.8818488704232667,
+    "mcc": 0.7619925064913345,
+    "roc_auc": 0.9534743495272764,
+    "pr_auc": 0.9575019536905444,
+    "brier": 0.08739607806944724,
+    "log_loss": 0.28998405349207507,
+    "ece": 0.039310903918434906,
+    "calibrated_accuracy": 0.8818681318681318,
+    "calibrated_precision": 0.878795743576434,
+    "calibrated_recall": 0.8859236002093145,
+    "calibrated_f1": 0.8823452768729642,
+    "calibrated_mcc": 0.7637613870468756,
+    "calibrated_roc_auc": 0.9534743495272764,
+    "calibrated_pr_auc": 0.9575019536905444,
+    "calibrated_brier": 0.08471672571079543,
+    "calibrated_log_loss": 0.2830399743063918,
+    "calibrated_ece": 0.017371435976257933,
+    "member_nbsvm_char_accuracy": 0.8655154369440083,
+    "member_nbsvm_word_accuracy": 0.8215593929879644,
+    "member_lightgbm_tuned_accuracy": 0.8710099424385138
+  },
+  "test": {
+    "accuracy": 0.8762962962962964,
+    "precision": 0.8883792048929664,
+    "recall": 0.8607407407407407,
+    "f1": 0.8743416102332581,
+    "mcc": 0.7529570748508133,
+    "roc_auc": 0.9507500685871056,
+    "pr_auc": 0.953134274510069,
+    "brier": 0.08847635163063114,
+    "log_loss": 0.2842021333119241,
+    "ece": 0.021799091269049695
+  },
+  "test_by_domain": {
+    "news": {
+      "accuracy": 0.9403292181069959,
+      "precision": 0.9458333333333333,
+      "recall": 0.934156378600823,
+      "f1": 0.9399585921325052,
+      "mcc": 0.8807255570125507,
+      "roc_auc": 0.9832173279818456,
+      "pr_auc": 0.9831577188986054,
+      "brier": 0.047782237959937995,
+      "log_loss": 0.16651608792167288,
+      "ece": 0.03596613736882064
+    },
+    "social_media": {
+      "accuracy": 0.7807017543859649,
+      "precision": 0.8047619047619048,
+      "recall": 0.7412280701754386,
+      "f1": 0.771689497716895,
+      "mcc": 0.5631612558383516,
+      "roc_auc": 0.8689019698368728,
+      "pr_auc": 0.8621577959126546,
+      "brier": 0.14977443357008935,
+      "log_loss": 0.4616434744853808,
+      "ece": 0.051754383843831096
+    },
+    "wikipedia": {
+      "accuracy": 0.9068627450980392,
+      "precision": 0.9068627450980392,
+      "recall": 0.9068627450980392,
+      "f1": 0.9068627450980392,
+      "mcc": 0.8137254901960784,
+      "roc_auc": 0.9700235486351404,
+      "pr_auc": 0.9747599816553308,
+      "brier": 0.06844060133544468,
+      "log_loss": 0.22607018842115414,
+      "ece": 0.049908956636622814
+    }
+  }
+}

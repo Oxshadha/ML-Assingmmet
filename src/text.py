@@ -74,3 +74,9 @@ def truncate(t: str, max_words: int | None) -> str:
         return t
     w = t.split()
     return t if len(w) <= max_words else " ".join(w[:max_words])
+
+
+def clean(t: str) -> str:
+    """The preprocessing chosen in NB03, applied identically in training, evaluation and the app."""
+    from src.config import MAX_WORDS, NORMALISATION
+    return truncate(normalise(t, NORMALISATION), MAX_WORDS)

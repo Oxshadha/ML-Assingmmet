@@ -30,6 +30,7 @@ import seaborn as sns
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import make_pipeline
 from sklearn import metrics as skm
+from scipy import stats
 
 from src.config import FIGURES_DIR, REPORTS_DIR, NORMALISATION, MAX_WORDS
 from src.download import load_raw
@@ -85,7 +86,10 @@ def all_metrics(y, p):
 
 rng = np.random.default_rng(42); G = probs.group.unique(); idx_of = probs.groupby("group").indices
 BOOT = [np.concatenate([idx_of[g] for g in rng.choice(G, len(G), replace=True)]) for _ in range(2000)]   # same resamples for every model
-boot = {n: pd.DataFrame([all_metrics(probs.label.values[b], probs[n].values[b]) for b in BOOT]) for n in NAMES}
+fb = CACHE / "06_bootstrap.pkl"
+if fb.exists(): boot = pd.read_pickle(fb)
+else:
+    boot = {n: pd.DataFrame([all_metrics(probs.label.values[b], probs[n].values[b]) for b in BOOT]) for n in NAMES}; pd.to_pickle(boot, fb)
 
 point = pd.DataFrame({n: all_metrics(probs.label, probs[n]) for n in NAMES}).T
 ci = {n: boot[n].quantile([0.025, 0.975]) for n in NAMES}
@@ -233,3 +237,166 @@ coef.drop("Intercept").round(3)
 # **Consequences for the app and the report.**
 # * The app will **state its reliability per domain**: about 94% on news-style text, 90% on encyclopaedic text and 78% on social-media posts. It will also warn that the result for a social-media post is less certain.
 # * The report will name the main limitation: a light paraphrase of a human text (especially by GPT-4o) is the hardest case. A near-copy cannot be detected by style at all.
+
+# %% [markdown]
+# ## Step 3 · Calibration: can the probability be taken at face value?
+# The app shows "P(AI) = 0.83". That is only honest if, among texts scored about 0.83, roughly 83% really are AI. Checks:
+# * a **reliability diagram** (10 equal-count bins);
+# * the **expected calibration error (ECE)**: the average gap between predicted and observed rate;
+# * the **Spiegelhalter z-test**: H0 = the probabilities are calibrated.
+#
+# NB-SVM's strong regularisation and the averaging in the vote both affect calibration, so the members are shown too.
+
+# %%
+def ece(y, p, bins=10):
+    q = pd.qcut(p, bins, labels=False, duplicates="drop"); d = pd.DataFrame({"y": y, "p": p, "b": q}).groupby("b")
+    return float((d.size() / len(y) * (d.p.mean() - d.y.mean()).abs()).sum())
+def spiegelhalter(y, p):
+    z = np.sum((y - p) * (1 - 2 * p)) / np.sqrt(np.sum((1 - 2 * p) ** 2 * p * (1 - p))); return z, 2 * stats.norm.sf(abs(z))
+
+CAL = ["final ensemble", "member nbsvm_char", "member nbsvm_word", "member lightgbm_tuned", "logistic regression"]
+cal = pd.DataFrame({n: {"ECE": ece(probs.label, probs[n]), "Brier": skm.brier_score_loss(probs.label, probs[n]),
+                        "Spiegelhalter z": spiegelhalter(probs.label.values, probs[n].values)[0],
+                        "p (H0: calibrated)": spiegelhalter(probs.label.values, probs[n].values)[1],
+                        "mean confidence when correct": probs[n][(probs[n] >= .5) == probs.label].sub(.5).abs().add(.5).mean(),
+                        "mean confidence when wrong": probs[n][(probs[n] >= .5) != probs.label].sub(.5).abs().add(.5).mean()} for n in CAL}).T
+cal.round(4)
+
+# %%
+from sklearn.calibration import calibration_curve
+fig, ax = plt.subplots(1, 2, figsize=(15, 5.5))
+for n in CAL:
+    fr, mp = calibration_curve(probs.label, probs[n], n_bins=10, strategy="quantile")
+    ax[0].plot(mp, fr, "o-", label=f"{n} (ECE {cal.loc[n, 'ECE']:.3f})", lw=2.5 if n == "final ensemble" else 1, alpha=1 if n == "final ensemble" else .7)
+ax[0].plot([0, 1], [0, 1], "k:"); ax[0].set(xlabel="predicted P(AI), bin mean", ylabel="observed share of AI texts", title="Reliability diagram, test set"); ax[0].legend(fontsize=8)
+conf = probs["final ensemble"].sub(.5).abs().add(.5); ok = (probs["final ensemble"] >= .5) == probs.label
+ax[1].hist([conf[ok], conf[~ok]], bins=20, stacked=True, label=["correct", "wrong"], color=["tab:green", "tab:red"])
+ax[1].set(xlabel="confidence of the final ensemble (max of P(AI), P(human))", ylabel="texts", title="Confidence of correct vs wrong predictions"); ax[1].legend()
+savefig("calibration")
+
+# %%
+# accuracy when the model is confident: a basis for the app's "uncertain" band
+band = pd.DataFrame({"confidence ≥": [0.5, 0.6, 0.7, 0.8, 0.9, 0.95]})
+band["share of texts"] = [(conf >= c).mean() for c in band["confidence ≥"]]
+band["accuracy on those"] = [ok[conf >= c].mean() for c in band["confidence ≥"]]
+band["share of errors kept"] = [(~ok & (conf >= c)).sum() / (~ok).sum() for c in band["confidence ≥"]]
+band.round(3)
+
+# %% [markdown]
+# **Observation (calibration).**
+# * The ensemble's probabilities are **close but not perfect**: ECE = 0.040 (on average 4 points between predicted and observed), and Spiegelhalter **rejects** perfect calibration (z = −4.2, p < 0.001).
+# * The **negative z means under-confidence**: the vote's scores sit too close to 0.5. This is a known effect of averaging; the members disagree on hard texts, and the average pulls toward the middle. LightGBM alone is the opposite, **over-confident** (z = +7.3). Char NB-SVM and word NB-SVM alone are well calibrated (p = 0.64 and 0.15).
+# * **Confidence is still very informative:** 48% of texts get confidence ≥ 0.9, and on those the ensemble is **98.5%** correct, keeping only 6% of all errors. Below 0.7 confidence (23% of texts), accuracy falls to about 65%.
+#
+# **Fix: Platt scaling, learned on development data only.** A one-feature logistic regression, P = σ(a · logit(vote) + b), is fitted on the **out-of-fold** ensemble scores from NB05's 10 × 5 CV (repeat 0, 7,644 texts, never trained on themselves). It is then applied unchanged to the test scores. This rescales the probabilities **without changing their order**, so accuracy at 0.5 may move slightly, while ROC-AUC stays exactly the same.
+
+# %%
+oof_dev = pd.concat([pd.read_csv(f) for f in sorted((CACHE / "05_rep10").glob("r0_k*.csv"))])
+vote_dev = oof_dev[["nbsvm", "lightgbm_tuned", "word_nbsvm"]].mean(1).values
+def lgt(p): p = np.clip(p, 1e-6, 1 - 1e-6); return np.log(p / (1 - p))
+platt = LogisticRegression(C=1e6).fit(lgt(vote_dev).reshape(-1, 1), oof_dev.y)
+print(f"Platt scaling learned on {len(oof_dev):,} out-of-fold development scores: a = {platt.coef_[0, 0]:.3f}, b = {platt.intercept_[0]:+.3f}")
+print("(a > 1 stretches the scores away from 0.5, as expected for an under-confident model)")
+probs["final ensemble (calibrated)"] = platt.predict_proba(lgt(probs["final ensemble"].values).reshape(-1, 1))[:, 1]
+
+cmp = pd.DataFrame({n: {"ECE": ece(probs.label, probs[n]), "Brier": skm.brier_score_loss(probs.label, probs[n]),
+                        "log_loss": skm.log_loss(probs.label, probs[n]), "Spiegelhalter z": spiegelhalter(probs.label.values, probs[n].values)[0],
+                        "p (H0: calibrated)": spiegelhalter(probs.label.values, probs[n].values)[1],
+                        "accuracy @0.5": ((probs[n] >= .5) == probs.label).mean(), "ROC_AUC": skm.roc_auc_score(probs.label, probs[n])}
+                    for n in ["final ensemble", "final ensemble (calibrated)", "member nbsvm_char"]}).T
+cmp.round(4)
+
+# %%
+fig, ax = plt.subplots(figsize=(7, 6))
+for n, st in [("final ensemble", "o--"), ("final ensemble (calibrated)", "o-")]:
+    fr, mp = calibration_curve(probs.label, probs[n], n_bins=10, strategy="quantile"); ax.plot(mp, fr, st, label=f"{n} (ECE {cmp.loc[n, 'ECE']:.3f})")
+ax.plot([0, 1], [0, 1], "k:"); ax.set(xlabel="predicted P(AI)", ylabel="observed share of AI", title="Before and after Platt scaling (test set)"); ax.legend()
+savefig("calibration_platt")
+
+# %% [markdown]
+# **Observation (after Platt scaling).** Learned on development data only (a = 1.30, b = −0.04), the rescaling **fixes the calibration on the unseen test set**:
+# * ECE 0.040 → **0.022**;
+# * the Spiegelhalter test no longer rejects calibration (z = −0.33, **p = 0.74**);
+# * Brier 0.0902 → 0.0885 and log loss 0.291 → 0.284 both improve;
+# * ROC-AUC is unchanged (0.951), as expected for an order-preserving rescaling;
+# * accuracy at 0.5 moves from 87.41% to **87.63%** (3 more texts right), now level with char NB-SVM (87.56%). That is a tie, not a win.
+#
+# ## ✅ Decision: the deployed model = soft-vote ensemble + Platt scaling (a = 1.30, b = −0.04, fitted on development OOF scores)
+# * The probability shown in the app is now **honest**: "P(AI) = 0.80" means about 80% of such texts are AI-written.
+# * The confidence bands above become the app's guidance: **confidence ≥ 0.9 → "very likely"** (98.5% accurate); **below 0.7 → "uncertain, do not act on this alone"**.
+
+# %% [markdown]
+# ## Step 4 · Residual and error analysis
+# For a classifier the **residual** is `label − P(AI)` (calibrated): 0 = perfect; near +1 = an AI text the model thought human (missed AI); near −1 = a human text the model thought AI (false accusation).
+# 1. Do the residuals depend on **text length**, **overlap with the human original** or **domain**? A good model has residuals centred on 0 everywhere; a trend means a systematic weakness.
+# 2. How do **errors differ from correct predictions** in their style features (NB02)? Mann–Whitney tests, Holm-adjusted.
+# 3. Do the **members disagree** on the errors? If so, the errors are genuinely ambiguous texts rather than a blind spot of one model.
+
+# %%
+from src.style import StyleFeatures, FEATURES
+P = probs.assign(p=probs["final ensemble (calibrated)"], text=test.text, clean=test.clean, overlap=p.overlap.values)
+P["resid"] = P.label - P.p; P["words"] = P.clean.str.split().map(len); P["wrong"] = (P.p >= .5) != P.label
+P["error type"] = np.select([P.wrong & (P.label == 0), P.wrong & (P.label == 1)], ["false accusation (human → AI)", "missed AI (AI → human)"], "correct")
+print(P["error type"].value_counts().to_string()); print()
+print(P.groupby("domain")["error type"].value_counts().unstack(fill_value=0))
+
+fig, ax = plt.subplots(1, 3, figsize=(19, 5))
+for a, (x, lab) in zip(ax[:2], [("words", "text length (words, after truncation to 500)"), ("overlap", "AI texts: word overlap with the human original")]):
+    d = P if x == "words" else P[P.label == 1]
+    sns.scatterplot(data=d, x=x, y="resid", hue="domain", alpha=.35, s=14, ax=a)
+    sns.regplot(data=d, x=x, y="resid", lowess=True, scatter=False, ax=a, color="black"); a.axhline(0, color="red", ls="--")
+    a.set(xlabel=lab, ylabel="residual = label − P(AI)", xscale="log" if x == "words" else "linear")
+ax[0].set_title("Residuals vs length (black: LOWESS trend)"); ax[1].set_title("Residuals vs overlap (AI texts)")
+sns.boxplot(data=P, x="domain", y="resid", hue="label", ax=ax[2]); ax[2].axhline(0, color="red", ls="--"); ax[2].set_title("Residuals by domain and true class (0 = human, 1 = AI)")
+savefig("residuals")
+
+# %%
+# residual trend tests: Spearman correlation of |residual| with length (all texts, per domain) and with overlap (AI texts)
+rt = [{"test": "|residual| vs length, all", **dict(zip(["rho", "p"], stats.spearmanr(P.words, P.resid.abs())))}]
+rt += [{"test": f"|residual| vs length, {d}", **dict(zip(["rho", "p"], stats.spearmanr(q.words, q.resid.abs())))} for d, q in P.groupby("domain")]
+rt += [{"test": "residual vs overlap, AI texts", **dict(zip(["rho", "p"], stats.spearmanr(P[P.label == 1].overlap, P[P.label == 1].resid)))}]
+pd.DataFrame(rt).set_index("test").round(4)
+
+# %%
+S = pd.DataFrame(StyleFeatures().transform(P.clean), columns=FEATURES, index=P.index)
+rows = []
+for cls, name in [(0, "human texts: falsely accused vs correctly cleared"), (1, "AI texts: missed vs caught")]:
+    m = P.label == cls
+    for ftr in FEATURES:
+        a, b = S.loc[m & P.wrong, ftr], S.loc[m & ~P.wrong, ftr]
+        rows.append({"group": name, "feature": ftr, "median wrong": a.median(), "median correct": b.median(),
+                     "p": stats.mannwhitneyu(a, b).pvalue, "effect r": 1 - 2 * stats.mannwhitneyu(a, b).statistic / (len(a) * len(b))})
+err = pd.DataFrame(rows)
+from statsmodels.stats.multitest import multipletests
+err["p_holm"] = err.groupby("group").p.transform(lambda s: multipletests(s, method="holm")[1])
+err[err.p_holm < 0.05].set_index(["group", "feature"]).round(4)
+
+# %%
+mem = ["member nbsvm_char", "member nbsvm_word", "member lightgbm_tuned"]
+votes = (P[mem] >= .5).astype(int); P["members agreeing with truth"] = (votes.values == P.label.values[:, None]).sum(1)
+pd.crosstab(P["error type"], P["members agreeing with truth"], margins=True)
+
+# %%
+# accuracy by text length: the basis for the app's short-text warning
+P["length band"] = pd.cut(P.words, [0, 25, 50, 100, 200, 500], labels=["≤ 25", "26–50", "51–100", "101–200", "201–500"])
+lb = P.groupby("length band", observed=True).agg(texts=("wrong", "size"), accuracy=("wrong", lambda w: 1 - w.mean()),
+                                                 social_media_share=("domain", lambda d: (d == "social_media").mean()))
+lb["95% CI"] = [f"[{wilson((1 - q.wrong).sum(), len(q))[0]:.3f}, {wilson((1 - q.wrong).sum(), len(q))[1]:.3f}]" for _, q in P.groupby("length band", observed=True)]
+lb.round(3)
+
+# %% [markdown]
+# **Observation (residuals and errors).**
+# * **167 errors out of 1,350**: 94 missed AI texts and 73 false accusations of human writers. **100 of the 167 (60%) are social-media posts**, although social media is only 34% of the test set.
+# * **Residuals shrink with length.** |residual| vs words: Spearman ρ = −0.51 overall, and still ρ = −0.19 to −0.29 **within each domain** (all p < 0.001), so length matters on its own, not only through social media.
+#   * Accuracy is **77.6%** for texts of ≤ 25 words, 81.7% for 26–50 words, and **91–92%** from 51 words up (flat after that).
+#   * Short texts and social media overlap almost completely (all texts ≤ 25 words are social media).
+# * **Residuals grow with copying:** for AI texts, the residual rises with the overlap with the human original (ρ = +0.44, p < 0.001). Close paraphrases look human (Step 2).
+# * **What the errors look like** (Mann–Whitney, Holm-adjusted; effect r > 0 means lower in the errors):
+#   * Both kinds of error are **short, single-"sentence", unpunctuated texts**: median 1 sentence vs 5–6, punctuation 0 vs ~1.2%, burstiness 0 (it cannot be measured without sentences), r = 0.22–0.36. With no rhythm or punctuation, the model has only word and character choice to go on.
+#   * **Falsely accused humans write "cleanly":** fewer non-standard spellings (r = 0.22), no digits (r = 0.28) and a slightly richer vocabulary (MATTR 0.93 vs 0.90). NB02 found these are the marks of AI text, so these human writers genuinely resemble AI style.
+#   * **Missed AI texts contain more non-standard spellings** (r = −0.13): AI text that happens to look like everyday human writing.
+# * **Members on the errors:** for 85 of the 167 errors (51%), **all three members were wrong**. These are genuinely ambiguous texts, not a blind spot of one model; no combination of these models could fix them. On the other 82, the members disagreed. On correct predictions they agree 86% of the time (1,014 / 1,183).
+#
+# **Consequences.**
+# * **App:** warn when a text has **fewer than 50 words** ("short texts are detected about 10–15 points less accurately"). Show member **disagreement** as an extra "uncertain" signal.
+# * **Report (limitations):** the detector reads *style*. A careful human writer with standard spelling can be flagged, and an AI text close to a human original can pass. **The output is evidence for a human to weigh, not proof.**

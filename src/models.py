@@ -169,3 +169,13 @@ FINAL_MEMBERS = ["nbsvm_char", "nbsvm_word", "lightgbm_tuned"]
 def make_final():
     """The selected model: unweighted soft vote (mean probability) of the three members."""
     return VotingClassifier([(m, make(m)) for m in FINAL_MEMBERS], voting="soft")
+
+
+# Platt scaling of the vote, fitted in notebook 06 on the out-of-fold development scores of NB05 (never on test data):
+# P(AI) = sigmoid(PLATT_A * logit(mean member probability) + PLATT_B). Fixes the vote's under-confidence (test ECE 0.040 -> 0.022).
+PLATT_A, PLATT_B = 1.300, -0.042
+
+
+def calibrate(p_vote):
+    p = np.clip(np.asarray(p_vote, float), 1e-6, 1 - 1e-6)
+    return 1 / (1 + np.exp(-(PLATT_A * np.log(p / (1 - p)) + PLATT_B)))

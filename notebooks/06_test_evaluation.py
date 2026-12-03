@@ -35,7 +35,7 @@ from scipy import stats
 from src.config import FIGURES_DIR, REPORTS_DIR, NORMALISATION, MAX_WORDS
 from src.download import load_raw
 from src.text import normalise, truncate
-from src.models import make, make_final, tfidf
+from src.models import make, make_final, tfidf, calibrate
 
 sns.set_theme(style="whitegrid", context="notebook")
 pd.set_option("display.width", 190, "display.max_columns", 30)
@@ -400,3 +400,127 @@ lb.round(3)
 # **Consequences.**
 # * **App:** warn when a text has **fewer than 50 words** ("short texts are detected about 10–15 points less accurately"). Show member **disagreement** as an extra "uncertain" signal.
 # * **Report (limitations):** the detector reads *style*. A careful human writer with standard spelling can be flagged, and an AI text close to a human original can pass. **The output is evidence for a human to weigh, not proof.**
+
+# %% [markdown]
+# ## Step 5 · Robustness
+# The test set comes from the same generators and domains as the training data. Real use will not. Four stress tests, all with the **fixed final model** (vote + Platt scaling):
+# * **(a) Unseen AI generator:** retrain without one generator's AI texts in the development data. Then measure how many of that generator's **test** AI texts are still caught, and the false-accusation rate on all test human texts.
+# * **(b) Unseen domain:** retrain without one domain (both classes), then test on that domain.
+# * **(c) Controlled length:** cut the **same** test texts to their first 25 / 50 / 100 words. This separates the length effect from the domain effect (Step 4).
+# * **(d) Spelling attack:** NB02 found that humans use non-standard spellings (සදහා for සඳහා, කල for කළ …) far more often. If the model leaned on that cue, an AI user could evade it by swapping a few spellings. So the five standard forms in **AI** test texts are replaced by their non-standard forms, and the reverse is done to **human** texts.
+
+# %%
+f_rob = CACHE / "06_robustness.csv"
+if f_rob.exists():
+    rob = pd.read_csv(f_rob)
+else:
+    rows = []; ylab = dev.label.values
+    for g in ["gpt-4o", "gemini-2.5-pro", "deepseek-v3"]:
+        # drop generator g's AI texts AND their human twins, so the training data stays balanced (1 human : 1 AI)
+        gpairs = set((dev.domain + "|" + dev.source_id)[(dev.label == 1) & (dev.generator == g)])
+        keep = ~(dev.domain + "|" + dev.source_id).isin(gpairs).values
+        t0 = time.time(); m = make_final().fit(dev.clean[keep], ylab[keep]); pp = calibrate(m.predict_proba(test.clean)[:, 1])
+        tg, th = ((test.label == 1) & (test.generator == g)).values, (test.label == 0).values
+        ref = probs["final ensemble (calibrated)"].values
+        rows.append({"test": "unseen generator", "held out": g, "train texts": int(keep.sum()), "train AI share": ylab[keep].mean(),
+                     "AI caught (held-out generator)": (pp[tg] >= .5).mean(), "humans falsely accused": (pp[th] >= .5).mean(),
+                     "ROC_AUC (held-out AI vs humans)": skm.roc_auc_score(np.r_[np.ones(tg.sum()), np.zeros(th.sum())], np.r_[pp[tg], pp[th]]),
+                     "in-distribution reference": (ref[tg] >= .5).mean(),
+                     "in-distribution ROC_AUC": skm.roc_auc_score(np.r_[np.ones(tg.sum()), np.zeros(th.sum())], np.r_[ref[tg], ref[th]])})
+        print(g, f"{time.time() - t0:.0f} s")
+    for d in ["news", "social_media", "wikipedia"]:
+        keep = (dev.domain != d).values
+        m = make_final().fit(dev.clean[keep], ylab[keep]); pp = calibrate(m.predict_proba(test.clean)[:, 1]); td = (test.domain == d).values
+        rows.append({"test": "unseen domain", "held out": d, "train texts": int(keep.sum()),
+                     "accuracy (held-out domain)": ((pp[td] >= .5) == test.label.values[td]).mean(),
+                     "AI caught (held-out generator)": np.nan, "ROC_AUC (held-out domain)": skm.roc_auc_score(test.label[td], pp[td]),
+                     "in-distribution reference": ((probs["final ensemble (calibrated)"][td] >= .5) == test.label[td]).mean(),
+                     "in-distribution ROC_AUC": skm.roc_auc_score(test.label[td], probs["final ensemble (calibrated)"][td])})
+        print(d, "done")
+    rob = pd.DataFrame(rows); rob.to_csv(f_rob, index=False)
+rob.set_index(["test", "held out"]).dropna(axis=1, how="all").round(3)
+
+# %% [markdown]
+# ### (c) Controlled length and (d) spelling attack
+# One final model, trained once on all development data, is reused for both (cached). The test texts are changed; the model is not.
+
+# %%
+import joblib
+f_model = CACHE / "06_final_model.joblib"
+if f_model.exists(): final = joblib.load(f_model)
+else: final = make_final().fit(dev.clean, dev.label.values); joblib.dump(final, f_model)
+def score(texts): return calibrate(final.predict_proba(pd.Series(list(texts)))[:, 1])
+base = score(test.clean)
+print(f"check: reloaded model reproduces the test accuracy: {((base >= .5) == test.label).mean():.4f}")
+
+# %%
+long_ = test.clean.str.split().map(len) > 100   # only texts that are long enough to be cut
+L = []
+for n in [25, 50, 100, None]:
+    pp = base[long_] if n is None else score(test.clean[long_].map(lambda t: " ".join(t.split()[:n])))
+    yy = test.label[long_].values
+    L.append({"first N words": "full (101–500)" if n is None else n, "texts": int(long_.sum()), "accuracy": ((pp >= .5) == yy).mean(),
+              "ROC_AUC": skm.roc_auc_score(yy, pp), "AI caught": (pp[yy == 1] >= .5).mean(), "humans falsely accused": (pp[yy == 0] >= .5).mean()})
+pd.DataFrame(L).set_index("first N words").round(3)
+
+# %%
+from src.style import SPELLING_PAIRS
+import re
+def swap(t, mapping):
+    return re.sub("|".join(map(re.escape, sorted(mapping, key=len, reverse=True))), lambda m: mapping[m.group(0)], t)
+to_nonstd, to_std = SPELLING_PAIRS, {v: k for k, v in SPELLING_PAIRS.items()}
+ai_m, hu_m = (test.label == 1).values, (test.label == 0).values
+ai_att = test.clean[ai_m].map(lambda t: " ".join(swap(w, to_nonstd) if w in to_nonstd else w for w in t.split(" ")))
+hu_att = test.clean[hu_m].map(lambda t: " ".join(swap(w, to_std) if w in to_std else w for w in t.split(" ")))
+changed_ai, changed_hu = (ai_att != test.clean[ai_m]).values, (hu_att != test.clean[hu_m]).values
+pa, ph = score(ai_att), score(hu_att)
+att = pd.DataFrame([
+    {"attack": "AI texts: standard → non-standard spelling", "texts changed": f"{changed_ai.sum()} / {ai_m.sum()}",
+     "AI caught before (changed texts)": (base[ai_m][changed_ai] >= .5).mean(), "AI caught after": (pa[changed_ai] >= .5).mean(),
+     "mean P(AI) before": base[ai_m][changed_ai].mean(), "mean P(AI) after": pa[changed_ai].mean(),
+     "Wilcoxon p": stats.wilcoxon(base[ai_m][changed_ai], pa[changed_ai]).pvalue},
+    {"attack": "human texts: non-standard → standard spelling", "texts changed": f"{changed_hu.sum()} / {hu_m.sum()}",
+     "humans accused before (changed texts)": (base[hu_m][changed_hu] >= .5).mean(), "humans accused after": (ph[changed_hu] >= .5).mean(),
+     "mean P(AI) before": base[hu_m][changed_hu].mean(), "mean P(AI) after": ph[changed_hu].mean(),
+     "Wilcoxon p": stats.wilcoxon(base[hu_m][changed_hu], ph[changed_hu]).pvalue}]).set_index("attack")
+att.T
+
+# %% [markdown]
+# **Observation (robustness).**
+#
+# **(a) Unseen AI generator: it generalises, with a moderate loss.** When retrained without one generator (and its human twins, so training stays balanced 1 : 1), the model still catches **74–85%** of that generator's test texts. It loses 7–8 points of recall, and ROC-AUC falls by 0.03–0.04 (to 0.89–0.95). False accusations of humans stay at the normal ~10–11%. GPT-4o remains the hardest (74%). So the model has learned **general traits of LLM-written Sinhala**, not just one model's habits: a new LLM would be caught somewhat less often, but far above chance.
+#
+# **(b) Unseen domain: it does not transfer to social media.**
+# * Trained without news, it reaches 83.1% on news (ROC-AUC 0.93), against 94% when news is included.
+# * Without Wikipedia: 76.2% (0.89), against 91%.
+# * **Without social media: 52.0%, chance level** (ROC-AUC 0.71).
+# * Formal written domains share enough style to partly transfer; short, unpunctuated posts are a different kind of text. (These retrainings also use ~2,500 fewer texts, which explains part of the loss.) **The model must be trained on the kind of text it is used on.**
+#
+# **(c) Controlled length: short excerpts of long texts cause false accusations.** The same 644 long test texts, cut to their first N words:
+# * accuracy 91.3% (full) → 83.7% (100 words) → 78.0% (50 words) → 72.2% (25 words);
+# * almost all of the loss is **false accusations of humans: 8% → 26% → 35% → 36%**, while AI recall stays high;
+# * the opening lines of human news and Wikipedia articles are formal "lead" sentences that look like AI style.
+#
+# This confirms, with domain held fixed, that **short texts are unreliable**, and in the **harmful direction**.
+#
+# **(d) Spelling attack: a real weakness.** The attack swaps the 5 spelling pairs from NB02, on average only **2–3 words per text**:
+# * AI texts written with the non-standard forms: **AI caught 91.0% → 61.8%**, mean P(AI) 0.87 → 0.59 (Wilcoxon p < 0.001);
+# * human texts "corrected" to the standard forms: **humans falsely accused 0.7% → 10.7%**, mean P(AI) 0.04 → 0.13.
+#
+# Non-standard spelling is a **genuine** difference between the classes (NB02: humans 9–35%, AI 2–4%), but it is **cheap to fake**. A user who knows it can evade detection by changing a handful of words. A carefully spelled human text is more likely to be flagged.
+#
+# **Consequences.**
+# * **App:** below 50 words, show **"too short to judge reliably"** instead of a verdict; 50–100 words, show a strong warning; social-media posts, show the lower reliability (78%). Never present the score as proof.
+# * **Report (limitations):** state the spelling-attack result plainly. Style-based detection, by any classical or neural method, is evadable by deliberate editing. Spelling-normalised training is a possible mitigation, at the cost of a real signal; it is left as future work.
+#
+# ## NB06 summary
+# | Question | Answer on the locked test set |
+# |---|---|
+# | How accurate is the final model? | **87.6%** [85.7, 89.1], F1 0.87, MCC 0.75, ROC-AUC **0.951**, calibrated (ECE 0.022) |
+# | Is ML needed? | yes: **+25 points** over the strongest simple rule (62.2%), p < 0.001 |
+# | Ensemble vs best single model? | significantly better in development (+1.04, 50 folds); on this 1,350-text test set equal accuracy, better probabilities (not significant) |
+# | Where does it work? | news 94%, Wikipedia 90%, social media 78%; texts ≥ 51 words 91–92% |
+# | Where does it fail? | short texts (false accusations), close paraphrases and near-copies, GPT-4o, unseen domains (social media), deliberate spelling changes |
+# | Is the probability honest? | yes, after Platt scaling fitted on development data (Spiegelhalter p = 0.74) |
+#
+# **Next → NB07: explainable AI.** Exact per-n-gram and per-word contributions from both NB-SVM members, SHAP for LightGBM, and the link back to the style findings of NB02.

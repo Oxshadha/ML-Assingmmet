@@ -43,16 +43,16 @@ header[data-testid="stHeader"], #MainMenu, footer, [data-testid="stToolbar"], [d
 h1, h2, h3, h4 { color: #161616; letter-spacing: -0.02em; }
 
 /* top bar */
-.topbar { display:flex; align-items:center; justify-content:space-between; height:64px; }
-.brand { display:flex; align-items:center; gap:14px; }
-.brand-mark { width:58px; height:58px; border-radius:50%; display:block; box-shadow:0 2px 8px rgba(0,0,0,.18); }
-.brand-name { font-size:21px; font-weight:700; letter-spacing:-0.02em; line-height:1.15; }
-.brand-sub { font-size:14px; color:#6b6a65; font-weight:400; letter-spacing:0; }
+.topbar { display:flex; align-items:center; justify-content:space-between; height:84px; }
+.brand { display:flex; align-items:center; gap:18px; }
+.brand-mark { width:80px; height:80px; border-radius:50%; display:block; box-shadow:0 2px 8px rgba(0,0,0,.18); }
+.brand-name { font-size:30px; font-weight:700; letter-spacing:-0.02em; line-height:1.1; }
+.brand-sub { font-size:17px; color:#6b6a65; font-weight:400; letter-spacing:0; margin-top:2px; }
 .pill-info { background:#fbfbfa; border-radius:999px; padding:10px 18px; font-size:14px; color:#161616; display:inline-flex; align-items:center; gap:8px; }
 .dot { width:10px; height:10px; border-radius:50%; background:#161616; box-shadow: 0 0 0 3px #d6d5cf; display:inline-block; margin-right:4px; }
 
 /* tabs as the pill navigation, pulled up into the top bar */
-.stTabs [data-baseweb="tab-list"] { background:#f7f7f5; border-radius:999px; padding:6px; gap:4px; width:fit-content; margin:-62px auto 26px auto;
+.stTabs [data-baseweb="tab-list"] { background:#f7f7f5; border-radius:999px; padding:6px; gap:4px; width:fit-content; margin:-69px auto 30px auto;
                                     position:relative; z-index:5; }
 .stTabs [data-baseweb="tab"] { border-radius:999px; padding:10px 26px; height:auto; background:transparent; }
 .stTabs [data-baseweb="tab"] p { font-size:15px; font-weight:500; color:#161616; }

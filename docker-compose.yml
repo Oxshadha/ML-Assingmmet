@@ -2,7 +2,7 @@
 services:
   api:
     build: .
-    image: recon-sl-electricity:latest
+    image: sinhala-ai-detector:latest
     command: uvicorn api.main:app --host 0.0.0.0 --port 8000 --workers 2 --root-path /api
     restart: unless-stopped
     healthcheck:
@@ -12,7 +12,7 @@ services:
       retries: 3
 
   ui:
-    image: recon-sl-electricity:latest
+    image: sinhala-ai-detector:latest
     depends_on: [api]
     command: >
       streamlit run app/streamlit_app.py --server.port 8501 --server.address 0.0.0.0

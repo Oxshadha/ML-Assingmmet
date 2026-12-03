@@ -1,0 +1,3 @@
+attack,texts changed,rate before,rate after,measured
+AI texts: standard → non-standard spelling,456,0.91,0.618,AI caught
+human texts: non-standard → standard spelling,150,0.007,0.107,humans falsely accused

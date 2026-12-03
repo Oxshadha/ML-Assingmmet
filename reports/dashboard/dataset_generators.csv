@@ -1,0 +1,16 @@
+domain,generator,generation_mode,texts
+news,deepseek-v3,mode_a,200
+news,deepseek-v3,mode_b,297
+news,gemini-2.5-pro,mode_a,200
+news,gemini-2.5-pro,mode_b,300
+news,gpt-4o,mode_a,200
+news,gpt-4o,mode_b,300
+social_media,deepseek-v3,mode_b,500
+social_media,gemini-2.5-pro,mode_b,500
+social_media,gpt-4o,mode_b,500
+wikipedia,deepseek-v3,mode_a,200
+wikipedia,deepseek-v3,mode_b,300
+wikipedia,gemini-2.5-pro,mode_a,200
+wikipedia,gemini-2.5-pro,mode_b,300
+wikipedia,gpt-4o,mode_a,200
+wikipedia,gpt-4o,mode_b,300

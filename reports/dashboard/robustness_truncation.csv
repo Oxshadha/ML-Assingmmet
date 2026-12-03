@@ -1,0 +1,5 @@
+first N words,accuracy,AI caught,humans falsely accused
+25,0.722,0.822,0.361
+50,0.78,0.932,0.347
+100,0.837,0.949,0.256
+full (101–500),0.913,0.908,0.082

@@ -1,0 +1,13 @@
+set,domain,cls,texts,median_words
+development,news,AI,1254,93.0
+development,news,human,1254,107.0
+development,social_media,AI,1272,25.0
+development,social_media,human,1272,25.0
+development,wikipedia,AI,1296,199.0
+development,wikipedia,human,1296,268.5
+test (locked),news,AI,243,91.0
+test (locked),news,human,243,106.0
+test (locked),social_media,AI,228,25.0
+test (locked),social_media,human,228,25.0
+test (locked),wikipedia,AI,204,191.5
+test (locked),wikipedia,human,204,239.5

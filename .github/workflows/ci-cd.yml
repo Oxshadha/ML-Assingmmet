@@ -26,12 +26,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build image
-        run: docker build -t recon-sl-electricity:ci .
+        run: docker build -t sinhala-ai-detector:ci .
       - name: Smoke-test the container
         run: |
-          docker run -d --name api -p 8000:8000 recon-sl-electricity:ci
+          docker run -d --name api -p 8000:8000 sinhala-ai-detector:ci
           for i in $(seq 1 30); do curl -fs http://localhost:8000/health && break; sleep 2; done
-          curl -fs http://localhost:8000/demo-homes/Demo%20home%2001 | head -c 300
+          curl -fs http://localhost:8000/model | head -c 300
+          curl -fs -X POST http://localhost:8000/predict -H 'Content-Type: application/json' \
+            -d '{"text": "ශ්‍රී ලංකාව", "explain": false}' | grep -q too_short
 
   deploy-ec2:
     needs: docker
@@ -58,9 +60,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Assemble Space files
         run: |
-          mkdir -p space/data
-          cp -r src app models reports requirements-app.txt space/
-          cp -r data/demo data/processed space/data/
+          mkdir -p space/data space/reports
+          cp -r src app models requirements-app.txt space/
+          cp -r reports/dashboard space/reports/
+          cp -r data/demo space/data/
           cp deploy/hf/README.md deploy/hf/Dockerfile space/
       - name: Upload to Hugging Face
         env:

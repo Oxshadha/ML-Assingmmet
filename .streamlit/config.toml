@@ -1,0 +1,15 @@
+# One designed light theme: the app does not follow the operating system's dark mode,
+# so every chart colour is chosen for, and checked against, this background.
+[theme]
+base = "light"
+primaryColor = "#161616"
+backgroundColor = "#ecebe7"
+secondaryBackgroundColor = "#f7f7f5"
+textColor = "#161616"
+font = "sans serif"
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"

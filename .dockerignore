@@ -4,6 +4,7 @@
 !src/
 !api/
 !app/
+!.streamlit/
 !models/
 !reports/dashboard/
 !data/demo/

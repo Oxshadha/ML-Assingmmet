@@ -13,6 +13,7 @@ RUN pip install -r requirements-app.txt
 COPY src/ src/
 COPY api/ api/
 COPY app/ app/
+COPY .streamlit/ .streamlit/
 COPY models/ models/
 COPY reports/dashboard/ reports/dashboard/
 COPY data/demo/ data/demo/

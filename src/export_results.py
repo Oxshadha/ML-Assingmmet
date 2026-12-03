@@ -104,6 +104,12 @@ def main() -> None:
             else: d |= {"false accusation rate": yh.mean()}
             sl.append(d)
     pd.DataFrame(sl).to_csv(OUT / "test_slices.csv", index=False)
+    hm = tp.assign(correct=(tp["final ensemble"] >= .5) == tp.label).groupby(["domain", "length band"], observed=False).correct.agg(["mean", "size"])
+    hm.rename(columns={"mean": "accuracy", "size": "texts"}).reset_index().to_csv(OUT / "test_heatmap.csv", index=False)
+    err = pd.Series({"correct": int(((tp["final ensemble"] >= .5) == tp.label).sum()),
+                     "false accusations": int(((tp["final ensemble"] >= .5) & (tp.label == 0)).sum()),
+                     "missed AI texts": int(((tp["final ensemble"] < .5) & (tp.label == 1)).sum())})
+    err.rename("texts").to_csv(OUT / "test_outcomes.csv")
     bins = np.linspace(0, 1, 11); cb = []
     for lab, p in [("before calibration", raw), ("after Platt scaling", tp["final ensemble"].values)]:
         idx = np.clip(np.digitize(p, bins) - 1, 0, 9)

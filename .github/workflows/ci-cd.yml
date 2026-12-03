@@ -61,7 +61,7 @@ jobs:
       - name: Assemble Space files
         run: |
           mkdir -p space/data space/reports
-          cp -r src app models requirements-app.txt space/
+          cp -r src app models .streamlit requirements-app.txt space/
           cp -r reports/dashboard space/reports/
           cp -r data/demo space/data/
           cp deploy/hf/README.md deploy/hf/Dockerfile space/

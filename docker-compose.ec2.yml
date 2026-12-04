@@ -1,0 +1,23 @@
+# EC2 (shared server): the host's own Nginx terminates HTTPS for heli.oshadhakariyawasam.me (deploy/nginx-host.conf)
+# and proxies to these two containers, which listen on localhost only.
+services:
+  api:
+    build: .
+    image: sinhala-ai-detector:latest
+    command: uvicorn api.main:app --host 0.0.0.0 --port 8000 --workers 1 --root-path /api
+    ports: ["127.0.0.1:8010:8000"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  ui:
+    image: sinhala-ai-detector:latest
+    depends_on: [api]
+    command: >
+      streamlit run app/streamlit_app.py --server.port 8501 --server.address 0.0.0.0
+      --server.headless true --browser.gatherUsageStats false
+    ports: ["127.0.0.1:8510:8501"]
+    restart: unless-stopped

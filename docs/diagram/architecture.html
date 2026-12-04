@@ -1,0 +1,39 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap">
+<style>
+body{margin:0;background:#ecebe7;font-family:Inter,Arial,sans-serif;color:#161616}
+#c{position:relative;width:1600px;height:900px}
+.t{position:absolute;left:40px;top:28px;font-size:30px;font-weight:700;letter-spacing:-.02em}
+.lab{position:absolute;font-size:15px;font-weight:600;letter-spacing:.12em;color:#9a4d00}
+.n{position:absolute;box-sizing:border-box;background:#fbfbfa;border:1.5px solid #d6d5cf;border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center}
+.n img{width:40px;height:40px;object-fit:contain}.n b{font-size:18px}.n s{text-decoration:none;font-size:14px;color:#6b6a65}
+.d{background:#161616;border-color:#161616;color:#f4f3ef}.d s{color:#bdbcb7}
+.g{position:absolute;border:2.5px dashed #a9a8a2;border-radius:24px;background:#e3e2dd;box-sizing:border-box}
+.gh{position:absolute;display:flex;align-items:center;gap:10px;font-size:17px;font-weight:600}.gh img{height:30px}
+svg{position:absolute;left:0;top:0}
+</style></head><body><div id="c">
+<div class="t">Heli: architecture and MLOps</div>
+<div class="lab" style="left:40px;top:100px">MLOPS PIPELINE</div>
+<div class="lab" style="left:40px;top:360px">SERVING</div>
+<div class="n" style="left:40px;top:130px;width:250px;height:130px"><img src="huggingface.svg"><b>SAID-HAT</b><s>dataset · data card</s></div>
+<div class="n" style="left:350px;top:130px;width:250px;height:130px"><img src="logo_circle.png" style="border-radius:50%"><b>Training</b><s>notebooks · Optuna · train.py</s></div>
+<div class="n" style="left:660px;top:130px;width:250px;height:130px"><img src="mlflow.svg"><b>MLflow</b><s>tracking · model registry</s></div>
+<div class="n" style="left:970px;top:130px;width:250px;height:130px"><img src="github.svg"><b>GitHub</b><s>code · model · tests</s></div>
+<div class="n d" style="left:1280px;top:130px;width:280px;height:130px"><img src="logos-github-actions.svg"><b>GitHub Actions</b><s>tests → Docker build → deploy</s></div>
+<div class="g" style="left:330px;top:390px;width:900px;height:460px"></div>
+<div class="gh" style="left:356px;top:408px"><img src="logos-aws.svg"> AWS EC2 · <img src="docker.svg" style="height:26px"> Docker Compose · heli.oshadhakariyawasam.me</div>
+<div class="n" style="left:40px;top:560px;width:220px;height:130px"><svg width="40" height="40" viewBox="0 0 24 24" style="position:static" fill="none" stroke="#161616" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><circle cx="17" cy="9" r="2.8"/><path d="M16.5 14.2c2.9.2 5 2.3 5 5.3"/></svg><b>Users</b><s>browser · API clients</s></div>
+<div class="n" style="left:380px;top:560px;width:230px;height:130px"><img src="nginx.svg"><b>Nginx</b><s>HTTPS · Let's Encrypt</s></div>
+<div class="n" style="left:700px;top:470px;width:230px;height:120px"><img src="streamlit.svg"><b>Streamlit app</b><s>detector · dashboard</s></div>
+<div class="n" style="left:700px;top:660px;width:230px;height:120px"><img src="fastapi.svg"><b>FastAPI</b><s>/predict · /health</s></div>
+<div class="n d" style="left:1000px;top:560px;width:200px;height:130px"><img src="logo_circle.png" style="border-radius:50%"><b>Heli model</b><s>calibrated ensemble</s></div>
+<div class="n" style="left:1290px;top:560px;width:270px;height:130px"><img src="huggingface.svg"><b>Hugging Face Space</b><s>Gradio · same model</s></div>
+<svg width="1600" height="900"><defs><marker id="a" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#55544f"/></marker></defs>
+<g stroke="#55544f" stroke-width="3" fill="none" marker-end="url(#a)">
+<path d="M290 195 H346"/><path d="M600 195 H656"/><path d="M910 195 H966"/><path d="M1220 195 H1276"/>
+<path d="M1360 260 V325 H780 V386"/><path d="M1460 260 V556"/>
+<path d="M260 625 H376"/>
+<path d="M610 600 H655 V530 H696"/><path d="M610 650 H655 V720 H696"/>
+<path d="M930 530 H965 V600 H996"/><path d="M930 720 H965 V650 H996"/>
+</g></svg>
+</div></body></html>

@@ -270,14 +270,7 @@ This is why the app gives **no verdict below 50 words**, warns at 50–100 words
 
 ## Architecture, deployment and MLOps
 
-```
-SAID-HAT ─► notebooks + src/train.py ─► MLflow (tracking + model registry) ─► GitHub
-                                                                                │
-                                                     GitHub Actions: tests ─► Docker build ─► smoke test
-                                                                    │                          │
-                                              AWS EC2 (Docker Compose)              Hugging Face Space (Gradio)
-                                   users ─► Nginx (HTTPS) ─► Streamlit app + FastAPI ─► Heli model
-```
+<p align="center"><img src="docs/images/architecture.png" alt="Heli architecture and MLOps" width="900"></p>
 
 | Part | What I used |
 |---|---|

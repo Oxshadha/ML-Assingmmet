@@ -22,3 +22,5 @@ reports/cache/
 # Built derived dataset (published on Hugging Face; rebuild with python -m src.publish_dataset)
 data/processed/
 *.zip
+# Personal submission files (report with name and index) - kept local only
+submission/

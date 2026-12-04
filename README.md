@@ -285,26 +285,63 @@ This is why the app gives **no verdict below 50 words**, warns at 50–100 words
 
 ## Run it yourself
 
-```bash
-git clone https://github.com/Oxshadha/ML-Assingmmet.git && cd ML-Assingmmet
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+The trained model is included in the repository, so the app runs right after cloning. No dataset download or training is needed.
 
-streamlit run app/streamlit_app.py      # app       -> http://localhost:8501
-uvicorn api.main:app --port 8000        # REST API  -> http://localhost:8000/docs
-pytest -q tests                         # tests
-docker compose up -d --build            # full stack with Nginx
+**You need:** [Git](https://git-scm.com/downloads) and [Python 3.12](https://www.python.org/downloads/) (3.10 or newer works). Docker is optional.
+
+### Option 1: Python (Windows, macOS, Linux)
+
+```bash
+git clone https://github.com/Oxshadha/ML-Assingmmet.git
+cd ML-Assingmmet
+python -m venv .venv
 ```
 
-Reproduce the model:
+Activate the environment:
+
+| System | Command |
+|---|---|
+| macOS / Linux | `source .venv/bin/activate` |
+| Windows (PowerShell) | `.venv\Scripts\Activate.ps1` |
+| Windows (Command Prompt) | `.venv\Scripts\activate.bat` |
+
+Then install and start:
 
 ```bash
-python -m src.download          # SAID-HAT from Hugging Face -> data/raw (not committed)
-# run notebooks/01 ... 07 in order
-python -m src.train             # final model + calibration, logged to MLflow (~15 min)
-python -m src.export_results    # refresh the dashboard tables
+pip install -r requirements-app.txt                 # only what the app needs (fast)
+streamlit run app/streamlit_app.py                  # app      -> http://localhost:8501
+uvicorn api.main:app --port 8000                    # REST API -> http://localhost:8000/docs (in a second terminal)
+```
+
+On macOS or Linux, if `python` is not found, use `python3`.
+
+### Option 2: Docker (any system)
+
+```bash
+git clone https://github.com/Oxshadha/ML-Assingmmet.git
+cd ML-Assingmmet
+docker compose up -d --build        # app at http://localhost, API at http://localhost/api/docs
+```
+
+### Run the tests
+
+```bash
+pip install -r requirements.txt     # full environment: notebooks, training, tests
+pytest -q tests
+```
+
+### Reproduce the whole study
+
+```bash
+pip install -r requirements.txt
+python -m src.download              # SAID-HAT from Hugging Face -> data/raw (not committed)
+# run notebooks/01 ... 07 in order (the committed .ipynb files already show every output)
+python -m src.train                 # final model + calibration, logged to MLflow (~15 min)
+python -m src.export_results        # refresh the dashboard tables
 mlflow ui --backend-store-uri sqlite:///mlflow.db
 ```
+
+You do not need to run the notebooks to read the results: every committed notebook already contains its outputs, tables and charts.
 
 ## Repository structure
 

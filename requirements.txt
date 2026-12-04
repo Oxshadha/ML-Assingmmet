@@ -1,6 +1,7 @@
 # Full environment: data preparation, notebooks, experiments, training, tests
 -r requirements-app.txt
 optuna==4.9.0
+huggingface_hub
 mlflow==3.14.0
 shap==0.51.0
 lime==0.2.0.1

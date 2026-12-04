@@ -29,7 +29,7 @@ Code, notebooks and the detector app: https://github.com/Oxshadha/ML-Assingmmet
 
 ```python
 from datasets import load_dataset
-ds = load_dataset("<this-repo-id>")          # train / validation / test, as in SAID-HAT
+ds = load_dataset("Oshadhals/said-hat-plus")          # train / validation / test, as in SAID-HAT
 ```
 
 ## What is in it

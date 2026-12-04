@@ -13,7 +13,7 @@
   <a href="https://heli.oshadhakariyawasam.me"><b>Live app (AWS EC2)</b></a> ·
   <a href="https://huggingface.co/spaces/Oshadhals/heli"><b>Hugging Face Space</b></a> ·
   <a href="https://heli.oshadhakariyawasam.me/api/docs"><b>REST API docs</b></a> ·
-  <a href="data/DATA_CARD.md"><b>Data card</b></a>
+  <a href="https://huggingface.co/datasets/Oshadhals/said-hat-plus"><b>Published dataset</b></a>
 </p>
 
 <p align="center">
@@ -82,6 +82,7 @@ The app also has a **project dashboard** with the data, model selection, test re
 | Full app with dashboard (AWS EC2, HTTPS) | https://heli.oshadhakariyawasam.me |
 | Detector on Hugging Face Spaces (Gradio) | https://huggingface.co/spaces/Oshadhals/heli |
 | REST API (FastAPI) | https://heli.oshadhakariyawasam.me/api/docs |
+| Published dataset (SAID-HAT plus) | https://huggingface.co/datasets/Oshadhals/said-hat-plus |
 
 API example:
 
@@ -124,7 +125,7 @@ When Heli is confident (probability ≥ 0.9 or ≤ 0.1), it is right **97%** of 
 
 **How I split it:** development = official train + validation (7,644 texts) for every decision; test = official test split (1,350 texts), opened once. A human text and its AI twin always stay on the same side (0 source groups shared).
 
-**My published dataset, SAID-HAT plus** ([data card](data/DATA_CARD.md)), adds to every text the exact model input, 9 hypothesis-tested style features, each AI text's overlap with its human original (97 near-copies flagged), the cross-validation folds, and the final model's test predictions. Build or publish it with `python -m src.publish_dataset`.
+**My published dataset: [SAID-HAT plus on Hugging Face](https://huggingface.co/datasets/Oshadhals/said-hat-plus)** ([data card](data/DATA_CARD.md)), adds to every text the exact model input, 9 hypothesis-tested style features, each AI text's overlap with its human original (97 near-copies flagged), the cross-validation folds, and the final model's test predictions. Build or publish it with `python -m src.publish_dataset`.
 
 ## What the data showed
 

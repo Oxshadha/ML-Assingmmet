@@ -14,6 +14,8 @@ COPY src/ src/
 COPY api/ api/
 COPY app/ app/
 COPY .streamlit/ .streamlit/
+# the Heli logo as the browser-tab icon, also before the app script runs
+RUN cp app/assets/favicon.png "$(python -c 'import os, streamlit; print(os.path.dirname(streamlit.__file__))')/static/favicon.png"
 COPY models/ models/
 COPY reports/dashboard/ reports/dashboard/
 COPY data/demo/ data/demo/

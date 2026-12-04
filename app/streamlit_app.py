@@ -61,8 +61,16 @@ h1, h2, h3, h4 { color: #161616; letter-spacing: -0.02em; }
 .stTabs [data-baseweb="tab-highlight"], .stTabs [data-baseweb="tab-border"] { display:none; }
 
 /* radio groups as segmented controls */
-div[role="radiogroup"] { background:#dfdeda; border-radius:999px; padding:5px; gap:2px; width:fit-content; flex-wrap:wrap; }
-div[role="radiogroup"] label { border-radius:999px; padding:7px 18px !important; margin:0 !important; cursor:pointer; }
+div[role="radiogroup"] { background:#dfdeda; border-radius:999px; padding:5px; gap:2px; width:fit-content; max-width:100%; flex-wrap:nowrap !important;
+                         overflow-x:auto; scrollbar-width:none; }
+div[role="radiogroup"] label { border-radius:999px; padding:7px 14px !important; margin:0 !important; cursor:pointer; white-space:nowrap; flex-shrink:0; }
+/* no grey-out while Streamlit re-runs the script */
+[data-stale="true"], .stale-element, [data-testid="stStatusWidget"] { opacity:1 !important; transition:none !important; }
+[data-testid="stStatusWidget"] { visibility:hidden; }
+@media (max-width: 900px) { .block-container, [data-testid="stMainBlockContainer"] { padding:1rem 1rem 2rem !important; }
+  .stTabs [data-baseweb="tab-list"] { margin:8px auto 20px auto; } .topbar { height:auto; flex-wrap:wrap; gap:12px; } .kpi-value { font-size:34px; }
+  div[role="radiogroup"] label { padding:6px 9px !important; } div[role="radiogroup"] label p { font-size:13px; }
+  .stTabs [data-baseweb="tab"] { padding:9px 14px; } }
 div[role="radiogroup"] label > div:first-child { display:none; }
 div[role="radiogroup"] label p { font-size:14px; font-weight:500; color:#55544f; }
 div[role="radiogroup"] label:has(input:checked) { background:#fbfbfa; box-shadow:0 1px 2px rgba(0,0,0,.08); }
@@ -133,6 +141,11 @@ st.markdown(CSS, unsafe_allow_html=True)
 @st.cache_resource(show_spinner="Loading the model...")
 def detector():
     return get_detector()
+
+
+@st.cache_data(max_entries=64, show_spinner=False)
+def analyse_cached(text: str, domain):
+    return detector().analyse(text, domain=domain)
 
 
 @st.cache_data
@@ -300,7 +313,7 @@ def detector_tab():
             st.markdown('<div class="note">The result is evidence for a person to weigh, never proof. Texts are processed in memory and not stored.</div>',
                         unsafe_allow_html=True)
     run = text.strip() and (st.session_state.get("go") or st.session_state.get("loaded"))
-    r = detector().analyse(text, domain=None if domain == "unknown" else domain) if run else None
+    r = analyse_cached(text, None if domain == "unknown" else domain) if run else None
 
     with right:
         with st.container():
